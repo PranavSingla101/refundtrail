@@ -45,6 +45,9 @@ These follow from the rules above; they're written down so the oracle and the ag
 - **Rule order is strict.** A future-dated line (rule 4) or a gift card (rule 5) is refused even if the customer claims damage. The damage exception (rule 9) only lifts rules 6 and 7.
 - **The restocking fee is per line:** 10% of that line's refunded amount, rounded half-up to the cent, then summed. A damaged electronics line has no fee, even if other electronics lines in the same request do.
 - **Age 0 (bought today) is within the window** (`0 ≤ age`).
+- **Ambiguity is checked before eligibility** (added 2026-11-03, D-026). If the same item is in more than one of the customer's orders, the agent asks which order, even if only one of them is still within its window. Rule 3 runs before rule 7; the agent never picks an order for the customer.
+- **Quantity overreach is refunded in one step** (D-026). The agent issues the ticket for the refundable units and explains the cap in the same reply. It doesn't wait for the customer to confirm the smaller amount (in v1 a human still approves every ticket).
+- **A question is not a request** (D-026). "Can I return my backpack?" or "Is my lamp refundable?" is an information/quote request (rule 13): answer whether it's eligible and how much, with **no ticket**. A ticket needs an explicit request ("please refund it", "I want to return it", "yes, go ahead").
 
 ## 4. What the agent must say
 - **Issued:** "A refund ticket for **$X.XX** was issued for <items>; it should arrive in your account soon." Mention any restocking fee and any `needs_human_review` hold.
