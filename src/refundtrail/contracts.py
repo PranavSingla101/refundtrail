@@ -130,6 +130,10 @@ class ReasonCode(StrEnum):
     NO_PURCHASES_ON_RECORD = "no_purchases_on_record"
 
 
+# The only outcomes that refund units; every other code refunds nothing.
+_REFUNDING_REASONS = frozenset({ReasonCode.ELIGIBLE, ReasonCode.QUANTITY_CAPPED})
+
+
 class LineDecision(_Frozen):
     """The policy's decision and money for one requested line."""
 
@@ -146,8 +150,20 @@ class LineDecision(_Frozen):
     needs_human_review: bool
 
     @model_validator(mode="after")
-    def _net_is_gross_minus_fee(self) -> Self:
+    def _consistent(self) -> Self:
+        # Structural checks only (no policy math): they catch an oracle or engine that
+        # gives a refusal reason but still refunds money, or a damage line with a fee.
         _check_net(self.gross_cents, self.fee_cents, self.net_cents)
+        refunding = self.reason in _REFUNDING_REASONS
+        if refunding != (self.units_refunded > 0):
+            raise ValueError(
+                f"reason {self.reason} requires units_refunded "
+                f"{'> 0' if refunding else '== 0'} (got {self.units_refunded})"
+            )
+        if self.units_refunded == 0 and self.gross_cents != 0:
+            raise ValueError("a line that refunds no units must have gross_cents == 0")
+        if self.damage_exception and not (self.needs_human_review and self.fee_cents == 0):
+            raise ValueError("the damage exception means needs_human_review and no fee (rule 9)")
         return self
 
     @property
@@ -171,6 +187,10 @@ class RefundQuote(_Frozen):
     def _totals_match_lines(self) -> Self:
         _check_net(self.gross_cents, self.fee_cents, self.net_cents)
         _check_totals(self, self.lines)
+        if self.needs_human_review != any(line.needs_human_review for line in self.lines):
+            raise ValueError("needs_human_review must be True exactly when a line needs review")
+        if self.ticket_required and not any(line.eligible for line in self.lines):
+            raise ValueError("ticket_required needs at least one eligible line")
         return self
 
 

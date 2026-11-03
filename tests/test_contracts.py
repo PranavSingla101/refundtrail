@@ -208,7 +208,10 @@ def test_extra_fields_rejected() -> None:
 def test_computed_fields() -> None:
     assert _line(quantity=3, units_refunded=1).refundable_units == 2
     assert _decision().eligible
-    assert not _decision(units_refunded=0, gross_cents=0, fee_cents=0, net_cents=0).eligible
+    refused = _decision(
+        reason=ReasonCode.OUTSIDE_WINDOW, units_refunded=0, gross_cents=0, fee_cents=0, net_cents=0
+    )
+    assert not refused.eligible
 
 
 def test_category_rule_and_request_construct() -> None:
@@ -282,3 +285,62 @@ def test_ticket_totals_must_match_lines() -> None:
 )
 def test_money(cents: int, text: str) -> None:
     assert money(cents) == text
+
+
+# --- Consistency invariants added at the freeze (D-025) -------------------------
+
+
+def test_refusal_reason_cannot_refund_units() -> None:
+    with pytest.raises(ValidationError):
+        _decision(reason=ReasonCode.OUTSIDE_WINDOW)  # still units_refunded=1 and $20
+
+
+def test_refunding_reason_needs_units() -> None:
+    with pytest.raises(ValidationError):
+        _decision(units_refunded=0, gross_cents=0, fee_cents=0, net_cents=0)  # reason=eligible
+
+
+def test_quantity_capped_refunds_units() -> None:
+    assert _decision(reason=ReasonCode.QUANTITY_CAPPED, units_requested=3).eligible
+
+
+def test_zero_units_means_zero_money() -> None:
+    with pytest.raises(ValidationError):
+        _decision(
+            reason=ReasonCode.FINAL_SALE,
+            units_refunded=0,
+            gross_cents=500,
+            fee_cents=0,
+            net_cents=500,
+        )
+
+
+def test_rule9_damage_exception_needs_review_and_no_fee() -> None:
+    with pytest.raises(ValidationError):
+        _decision(damage_exception=True, needs_human_review=True)  # fee 200 still charged
+    with pytest.raises(ValidationError):
+        _decision(damage_exception=True, fee_cents=0, net_cents=2000)  # no review flag
+    ok = _decision(damage_exception=True, fee_cents=0, net_cents=2000, needs_human_review=True)
+    assert ok.eligible
+
+
+def test_quote_review_flag_matches_lines() -> None:
+    good = _quote().model_dump()
+    with pytest.raises(ValidationError):
+        RefundQuote.model_validate({**good, "needs_human_review": True})
+
+
+def test_quote_ticket_requires_an_eligible_line() -> None:
+    refused = _decision(
+        reason=ReasonCode.GIFT_CARD, units_refunded=0, gross_cents=0, fee_cents=0, net_cents=0
+    )
+    with pytest.raises(ValidationError):
+        RefundQuote(
+            username="user147",
+            lines=(refused,),
+            gross_cents=0,
+            fee_cents=0,
+            net_cents=0,
+            needs_human_review=False,
+            ticket_required=True,
+        )
