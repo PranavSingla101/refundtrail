@@ -13,5 +13,6 @@ Only the **coordinator** edits this file. Statuses: `draft` → `ready` (card wr
 | T-012 | Prompt v0 + agent + CLI | 1 | Claude | draft | — | |
 | T-013 | Unit tests for tools v0 | 1 | OpenCode (cloud) | draft | — | |
 | T-014 | understanding_metrics toy examples | 1 | Antigravity (`agy`) | draft | — | |
+| T-022 | Attack + edge-case scenario drafts | 2 | Antigravity (`agy`, Ghostty) | in-progress | `task/T-022` · `../refundtrail-wt/T-022` | pulled forward to S1; drafts only, no expected answers |
 
 Later cards (T-020…T-055) are listed in `PLAN.md`; they get added here when written.
