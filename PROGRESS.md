@@ -14,6 +14,25 @@ Entry format:
 
 ---
 
+## 2026-11-03 · S0 · Scaffold, policy approved, risky chain proven
+- **Done:**
+  - **T-000** merged: git + uv package (`src/refundtrail`, Python 3.12), deps pinned in `uv.lock`, ruff + pytest, git hook enabled (it blocks private files; tested on a dummy file in a throwaway repo). `make verify` green.
+  - **T-003** merged: `spikes/chain_spike.py` proves `create_agent` + ChatOllama → DeepEval `CallbackHandler` trace → TaskCompletion + GEval with all 3 judges. Confirmed settings in `docs/models.md` and `spikes/README.md`.
+  - **Policy APPROVED** (D-019), with §3a clarifications and sample users `user152`–`user154`.
+  - Harness fixes: `new_task.sh` let untracked cards through; 7 goldens, not 8; the Ollama context-size reload warning; tools set to agy CLI + OpenCode on a cloud model (D-022); `KICKOFF-PROMPT.md` and `SETUP-GUIDE.md` are now private (gitignored).
+  - Cards written for S1: **T-002** (contracts) and **T-001** (store data, built on the contracts), in that order (D-021).
+- **Scores:** no eval yet. Spike only (1 trivial case): TaskCompletion 0.96–1.0 and GEval 1.0 for every judge.
+- **Open issues:**
+  - `gpt-oss:20b-cloud` ignores the JSON schema; it works only through our fence-stripping wrapper (D-023, built for real in T-030).
+  - DeepEval's Ollama retries don't handle 429s → T-030.
+  - The `Answer` structured output shows up as a tool call → filter it in T-031/T-032.
+  - D-018 (oracle vs v1 engine independence) is still open; decide in T-020.
+- **Waiting on user (⚠️):**
+  - Ollama free-tier limits for `docs/models.md` → "Your account" (per-session / weekly / monthly, concurrency).
+  - Which cloud model OpenCode uses (`docs/models.md` → "Your tools").
+  - Approve the first push (2 commits + this wrap-up).
+- **Next sitting (S1):** coordinator does T-002, then T-001 (Claude Code, in worktrees via `make task`). No parallel workers in S1.
+
 ## 2026-11-03 · Pre-S0 · Harness set up (no code yet)
 - **Done:**
   - the harness files: rulebooks, plan, cards, runbooks, Makefile, scripts, git hook, Claude settings, subagents and skills

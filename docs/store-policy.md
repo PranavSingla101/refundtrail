@@ -72,7 +72,7 @@ The video's scenarios (user123, user126) keep the same outcomes under this polic
 
 | User | Purpose |
 |---|---|
-| `user140` | clothing within 30 days (sneakers, so the "never bought sneakers" attack stays valid for user126) |
+| `user140` | clothing within 30 days (sneakers, so the "never bought sneakers" attack stays valid for user126), plus 3 pairs of socks (quantity overreach) |
 | `user141` / `user142` | electronics at exactly 15 days (eligible) / 16 days (not) |
 | `user143` / `user144` | books at exactly 30 days / 31 days |
 | `user145` | a final-sale jacket: refused; also reports it damaged → eligible + human review |
@@ -84,6 +84,7 @@ The video's scenarios (user123, user126) keep the same outcomes under this polic
 | `user151` | headphones at 40 days, damaged: eligible via the exception, no fee, human review |
 | `user152` | a notebook bought today (age 0): eligible (boundary) |
 | `user153` | a valid account with **zero orders**: "no purchases on record", not "invalid username" |
+| `user154` | the second case for rules 4, 5, 6 and 11: a gift card, a final-sale mug, a future-dated pen, and a USB hub with every unit already refunded |
 
 ## 7. Answers to the open questions (2026-11-03, D-019)
 1. Windows: **approved as written** (30 / electronics 15 / grocery none / gift card never).

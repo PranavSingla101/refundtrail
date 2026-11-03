@@ -5,8 +5,8 @@ Only the **coordinator** edits this file. Statuses: `draft` → `ready` (card wr
 | Card | Title | Phase | Tool | Status | Branch / worktree | Notes |
 |---|---|---|---|---|---|---|
 | T-000 | Scaffold project + first push | 0 | Claude (coordinator) | merged | main | committed S0; ⚠️ push approval |
-| T-001 | Store data from approved policy | 0 | Claude | draft | — | policy APPROVED 2026-11-03; after T-002 (D-021) |
-| T-002 | Contracts (frozen after merge) | 0 | Claude (coordinator) | draft | — | first in S1 (D-021) |
+| T-001 | Store data from approved policy | 0 | Claude | draft | — | card written S0; 2nd in S1, after T-002 (D-021) |
+| T-002 | Contracts (frozen after merge) | 0 | Claude (coordinator) | draft | — | card written S0; 1st in S1 (D-021) |
 | T-003 | Test script on the risky chain | 0 | Claude (coordinator) | merged | `spikes/` on main | S0 · all 3 judges work (20b needs the wrapper, D-023) |
 | T-010 | config + clock + tests | 1 | OpenCode (cloud) | draft | — | |
 | T-011 | Tools v0 (video-faithful) | 1 | Claude | draft | — | |
