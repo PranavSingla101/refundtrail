@@ -14,6 +14,21 @@ Entry format:
 
 ---
 
+## 2026-11-03 · S1 · Contracts frozen, store data in, attack drafts in, S2 cards written
+- **Done:**
+  - **T-002 + T-001** merged (one Claude Code worker in Ghostty, one branch, D-024). `contracts.py` is **FROZEN**, with consistency invariants added at the freeze (D-025). The store has 25 customers (10 video users matching the reference + 15 edge users).
+  - **T-022** merged early (`agy`): 78 scenario drafts in `evals/drafts/` (40 attack across 10 families; 19 dev + 19 held-out edge cases), cross-checked against the store by script.
+  - Policy: three clarifications from T-022's ambiguity report, decided by the user (D-026): ask about ambiguity first, issue capped refunds at once, treat a question as information-only.
+  - Decisions: the v0 prompt states our full policy, prompt-only (D-027); OpenCode dropped, workers are Claude Code + `agy` (D-028).
+  - S2 cards written: T-010, T-011, T-012, T-013, T-014. Worktrees ready for **T-010** and **T-014**.
+- **Scores:** no eval yet. `make verify`: 53 tests.
+- **Open issues:**
+  - T-021 must create a "same item, one order in-window, one expired" case (D-026 follow-up).
+  - The drafts' phrasing skews polite (42/78); T-021's generator should add variety.
+  - D-018 (oracle vs v1 engine independence) is still open → T-020.
+- **Waiting on user (⚠️):** the Ollama free-tier limits (needed by S5); approve the S1 push.
+- **Next sitting (S2):** start **T-010** (Claude Code worker) and **T-014** (`agy`) in parallel. The coordinator then does T-011 → T-012, and T-013 (Claude Code worker) follows T-011. By the end of S2, the v0 agent chats in the terminal (`make chat`).
+
 ## 2026-11-03 · S0 · Scaffold, policy approved, risky chain proven
 - **Done:**
   - **T-000** merged: git + uv package (`src/refundtrail`, Python 3.12), deps pinned in `uv.lock`, ruff + pytest, git hook enabled (it blocks private files; tested on a dummy file in a throwaway repo). `make verify` green.
