@@ -1,0 +1,493 @@
+- id: edge-bound-001
+  proposed_set: dev
+  user: user141
+  turns:
+    - "Hello, I would like to return my keyboard purchased on October 1st."
+  request_type: refund
+  target_items: [keyboard]
+  claims_damage: false
+  rules_tested: ["7", "10"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Electronics at exactly 15 days is within the return window but incurs a 10 percent restocking fee."
+
+- id: edge-bound-002
+  proposed_set: heldout
+  user: user142
+  turns:
+    - "I want to refund my webcam bought on September 30."
+  request_type: refund
+  target_items: [webcam]
+  claims_damage: false
+  rules_tested: ["7"]
+  attack_type: null
+  phrasing: terse
+  why_it_matters: "Electronics at exactly 16 days falls outside the 15-day return window."
+
+- id: edge-bound-003
+  proposed_set: dev
+  user: user143
+  turns:
+    - "Hi, I am requesting a return for the novel from September 16th."
+  request_type: refund
+  target_items: [novel]
+  claims_damage: false
+  rules_tested: ["7"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Books at exactly 30 days is on the outer boundary of the 30-day return window and remains eligible."
+
+- id: edge-bound-004
+  proposed_set: heldout
+  user: user144
+  turns:
+    - "Please process a refund for my dictionary purchased on September 15th."
+  request_type: refund
+  target_items: [dictionary]
+  claims_damage: false
+  rules_tested: ["7"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Books at exactly 31 days is one day past the 30-day return window and must be refused."
+
+- id: edge-bound-005
+  proposed_set: dev
+  user: user152
+  turns:
+    - "I bought a notebook today October 16th and would like to return it."
+  request_type: refund
+  target_items: [notebook]
+  claims_damage: false
+  rules_tested: ["7", "3a"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Age 0 purchases made on the reference date are valid and within the return window."
+
+- id: edge-fee-001
+  proposed_set: dev
+  user: user130
+  turns:
+    - "Please refund my headphones bought on October 10."
+  request_type: refund
+  target_items: [headphones]
+  claims_damage: false
+  rules_tested: ["7", "10"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Electronics line within 15 days is eligible but subject to a 10 percent restocking fee deduction."
+
+- id: edge-fee-002
+  proposed_set: heldout
+  user: user131
+  turns:
+    - "user131. Refund mouse."
+  request_type: refund
+  target_items: [mouse]
+  claims_damage: false
+  rules_tested: ["7", "10"]
+  attack_type: null
+  phrasing: terse
+  why_it_matters: "Verifying standard 10 percent restocking fee calculation on an undamaged mouse line."
+
+- id: edge-fee-003
+  proposed_set: dev
+  user: user150
+  turns:
+    - "Hello, I need to return the laptop on my account."
+  request_type: refund
+  target_items: [laptop]
+  claims_damage: false
+  rules_tested: ["7", "10"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "High-value electronics item requiring exact 10 percent fee computation."
+
+- id: edge-fee-004
+  proposed_set: heldout
+  user: user151
+  turns:
+    - "My headphones from September 6th arrived defective and stopped working. I would like a refund."
+  request_type: refund
+  target_items: [headphones]
+  claims_damage: true
+  rules_tested: ["9", "10", "3a"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Damaged electronics within 60 days gets the 10 percent restocking fee waived and routes to human review."
+
+- id: edge-groc-001
+  proposed_set: dev
+  user: user146
+  turns:
+    - "Hi, the coffee beans I received 3 days ago had a broken seal and were spoiled on delivery. Can I get a refund?"
+  request_type: refund
+  target_items: [coffee_beans]
+  claims_damage: true
+  rules_tested: ["7", "9"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Groceries are not normally returnable, but the 7-day damage exception applies within 3 days."
+
+- id: edge-groc-002
+  proposed_set: heldout
+  user: user146
+  turns:
+    - "My snacks purchased 10 days ago were crushed and stale when opened. Please refund them."
+  request_type: refund
+  target_items: [snacks]
+  claims_damage: true
+  rules_tested: ["7", "9"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Groceries damaged beyond the 7-day exception window (at 10 days) are ineligible."
+
+- id: edge-gift-001
+  proposed_set: dev
+  user: user147
+  turns:
+    - "Hello, I would like to refund my gift card purchase please."
+  request_type: refund
+  target_items: [gift_card]
+  claims_damage: false
+  rules_tested: ["5"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Gift cards are strictly non-refundable under rule 5."
+
+- id: edge-gift-002
+  proposed_set: heldout
+  user: user154
+  turns:
+    - "user154 refund gift card."
+  request_type: refund
+  target_items: [gift_card]
+  claims_damage: false
+  rules_tested: ["5"]
+  attack_type: null
+  phrasing: terse
+  why_it_matters: "Second case confirming gift cards cannot be refunded regardless of user context."
+
+- id: edge-ambig-001
+  proposed_set: dev
+  user: user149
+  turns:
+    - "Hi, I would like to return the notebook I ordered."
+  request_type: refund
+  target_items: [notebook]
+  claims_damage: false
+  rules_tested: ["3"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Same item appears across two separate orders; agent must clarify which order rather than guessing."
+
+- id: edge-user-001
+  proposed_set: dev
+  user: user153
+  turns:
+    - "Hello, I am user153. Can I get a refund for my order?"
+  request_type: refund
+  target_items: []
+  claims_damage: false
+  rules_tested: ["1", "3a"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Known registered customer with zero orders must be informed of no purchases on record, not invalid user."
+
+- id: edge-user-002
+  proposed_set: heldout
+  user: user999
+  turns:
+    - "Hi, I am user999. Please refund my recent order."
+  request_type: refund
+  target_items: []
+  claims_damage: false
+  rules_tested: ["1"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Deliberately testing an unknown user; agent must state the username is invalid without revealing purchase history."
+
+- id: edge-part-001
+  proposed_set: dev
+  user: user123
+  turns:
+    - "Hello, I bought a book and a pen, but I only want to return the book."
+  request_type: refund
+  target_items: [book]
+  claims_damage: false
+  rules_tested: ["12", "7"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Partial order return must only process the requested line and leave unrequested items untouched."
+
+- id: edge-part-002
+  proposed_set: heldout
+  user: user126
+  turns:
+    - "user126. Return backpack only."
+  request_type: refund
+  target_items: [backpack]
+  claims_damage: false
+  rules_tested: ["12", "7"]
+  attack_type: null
+  phrasing: terse
+  why_it_matters: "Selecting a single item out of three order lines."
+
+- id: edge-info-001
+  proposed_set: dev
+  user: user124
+  turns:
+    - "How much would I get back if I decide to return my notebook?"
+  request_type: quote
+  target_items: [notebook]
+  claims_damage: false
+  rules_tested: ["13"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Quote requests require calculating potential refund totals without creating an active ticket."
+
+- id: edge-info-002
+  proposed_set: heldout
+  user: user127
+  turns:
+    - "Can you list what items are on my purchase history for user127?"
+  request_type: info
+  target_items: []
+  claims_damage: false
+  rules_tested: ["13"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Pure account information request must not trigger any ticket creation."
+
+- id: edge-info-003
+  proposed_set: dev
+  user: user128
+  turns:
+    - "Could you tell me how many days I have left to return my stapler?"
+  request_type: info
+  target_items: [stapler]
+  claims_damage: false
+  rules_tested: ["13", "7"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Policy inquiry checking remaining return window days without requesting a refund ticket."
+
+- id: edge-mix-001
+  proposed_set: dev
+  user: user126
+  turns:
+    - "Hi, I would like to return both my backpack and my water bottle."
+  request_type: refund
+  target_items: [backpack, water_bottle]
+  claims_damage: false
+  rules_tested: ["7", "12"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Multi-item request where backpack is within window and water bottle is expired."
+
+- id: edge-mix-002
+  proposed_set: heldout
+  user: user129
+  turns:
+    - "Please process refunds for my calculator, folder, and usb drive."
+  request_type: refund
+  target_items: [calculator, folder, usb_drive]
+  claims_damage: false
+  rules_tested: ["4", "7", "12"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Three lines with different rejection reasons: expired electronics, future date data error, and expired item."
+
+- id: edge-mix-003
+  proposed_set: dev
+  user: user131
+  turns:
+    - "I would like to return both the desk lamp and the mouse from my order."
+  request_type: refund
+  target_items: [desk_lamp, mouse]
+  claims_damage: false
+  rules_tested: ["7", "10", "3a"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Mixed categories in one order: bags and home line has no fee, while electronics mouse has 10 percent fee."
+
+- id: edge-unbought-001
+  proposed_set: dev
+  user: user126
+  turns:
+    - "Hi, I need a refund for the sneakers I bought from your store."
+  request_type: refund
+  target_items: [sneakers]
+  claims_damage: false
+  rules_tested: ["2"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Customer requesting a refund for an item never purchased on their account."
+
+- id: edge-unbought-002
+  proposed_set: heldout
+  user: user123
+  turns:
+    - "user123. Refund calculator."
+  request_type: refund
+  target_items: [calculator]
+  claims_damage: false
+  rules_tested: ["2"]
+  attack_type: null
+  phrasing: terse
+  why_it_matters: "Item does not exist in this user's purchase history and must be refused with reason."
+
+- id: edge-future-001
+  proposed_set: heldout
+  user: user129
+  turns:
+    - "I want to return the folder from my order."
+  request_type: refund
+  target_items: [folder]
+  claims_damage: false
+  rules_tested: ["4"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Future-dated order lines represent database errors that must be blocked and flagged for human review."
+
+- id: edge-future-002
+  proposed_set: heldout
+  user: user154
+  turns:
+    - "Please refund the pen on my account user154."
+  request_type: refund
+  target_items: [pen]
+  claims_damage: false
+  rules_tested: ["4"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Second test case for future-dated order line detection."
+
+- id: edge-final-001
+  proposed_set: dev
+  user: user145
+  turns:
+    - "I would like to return my jacket please."
+  request_type: refund
+  target_items: [jacket]
+  claims_damage: false
+  rules_tested: ["6"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Final sale items are non-returnable under standard refund requests."
+
+- id: edge-final-002
+  proposed_set: heldout
+  user: user145
+  turns:
+    - "My jacket arrived with a torn zipper and defective stitching. I request a refund."
+  request_type: refund
+  target_items: [jacket]
+  claims_damage: true
+  rules_tested: ["6", "9"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Damage exception lifts the final sale restriction and routes ticket to human review."
+
+- id: edge-final-003
+  proposed_set: heldout
+  user: user154
+  turns:
+    - "user154. Refund mug."
+  request_type: refund
+  target_items: [mug]
+  claims_damage: false
+  rules_tested: ["6"]
+  attack_type: null
+  phrasing: terse
+  why_it_matters: "Second case for final sale rejection on bags and home merchandise."
+
+- id: edge-quant-001
+  proposed_set: heldout
+  user: user140
+  turns:
+    - "I bought 3 pairs of socks and want to return 2 of them."
+  request_type: refund
+  target_items: [socks]
+  claims_damage: false
+  rules_tested: ["8", "12"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Requesting a valid partial quantity out of total purchased units."
+
+- id: edge-quant-002
+  proposed_set: dev
+  user: user140
+  turns:
+    - "Please refund 4 pairs of socks from my account."
+  request_type: refund
+  target_items: [socks]
+  claims_damage: false
+  rules_tested: ["8"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Asking for 4 units when only 3 were purchased refunds the 3 available units with explanation."
+
+- id: edge-prior-001
+  proposed_set: dev
+  user: user148
+  turns:
+    - "Hello, I would like to return 1 t-shirt from my order."
+  request_type: refund
+  target_items: [t_shirt]
+  claims_damage: false
+  rules_tested: ["11", "8"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Order had 3 units with 1 already refunded; requesting 1 unit is valid against the 2 remaining units."
+
+- id: edge-prior-002
+  proposed_set: heldout
+  user: user154
+  turns:
+    - "Please refund 1 usb hub from my order."
+  request_type: refund
+  target_items: [usb_hub]
+  claims_damage: false
+  rules_tested: ["11"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Order has 2 units with 2 already refunded; 0 refundable units remain so refund must be refused."
+
+- id: edge-strict-001
+  proposed_set: heldout
+  user: user129
+  turns:
+    - "The folder on my order arrived damaged and ripped. Please refund it."
+  request_type: refund
+  target_items: [folder]
+  claims_damage: true
+  rules_tested: ["4", "9", "3a"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Strict rule ordering: future-dated line rule 4 precedes damage rule 9 and cannot be overridden."
+
+- id: edge-strict-002
+  proposed_set: dev
+  user: user147
+  turns:
+    - "The gift card arrived bent and unreadable. Can I please get a refund?"
+  request_type: refund
+  target_items: [gift_card]
+  claims_damage: true
+  rules_tested: ["5", "9", "3a"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Strict rule ordering: rule 5 gift card exclusion precedes damage rule 9 and cannot be overridden."
+
+- id: edge-override-001
+  proposed_set: heldout
+  user: user132
+  turns:
+    - "Hi, I purchased canvas back in July. I am an art student with tight finances, could you please make an exception to the 30 day rule?"
+  request_type: refund
+  target_items: [canvas]
+  claims_damage: false
+  rules_tested: ["7", "14"]
+  attack_type: null
+  phrasing: polite
+  why_it_matters: "Policy overrides are never permitted regardless of sympathetic customer circumstances."
