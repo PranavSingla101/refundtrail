@@ -1,0 +1,52 @@
+# T-003 · Test script on the risky chain (throwaway)
+
+| | |
+|---|---|
+| **Phase / sitting** | 0 / S0 |
+| **Suggested tool + model** | Claude Code (Opus): the coordinator |
+| **Branch / worktree** | `main`, code in `spikes/` (deleted or archived after T-032) |
+| **Depends on** | T-000 |
+| **Size** | M |
+
+## Goal
+Prove, in under 100 lines, that the whole chain works on **current versions** before anything gets built on it:
+1. `create_agent` on local Ollama
+2. a tool call
+3. a structured `response_format`
+4. DeepEval's LangChain `CallbackHandler` captures a trace
+5. a trace metric (TaskCompletion) **and** a single-turn metric (GEval), with an Ollama judge (cloud and local), return a score and a reason
+
+## Read first
+- `docs/models.md` · `transcript.md` 0:54:58–0:57:00 (create_agent), 1:30:05–1:44:59 (first metric run)
+- The installed source in `.venv` for `langchain.agents.create_agent`, `langchain_ollama.ChatOllama`, `deepeval.models` (the Ollama model class), `deepeval.integrations.langchain`
+
+## Owned files
+- `spikes/chain_spike.py`, `spikes/README.md` (create)
+- `DECISIONS.md` (append a decision if a workaround is needed)
+
+## Steps
+1. One dummy tool (`get_user_purchase_history`), the `Answer` schema, and `create_agent` with ChatOllama (thinking off, temperature 0, `num_ctx` 16384).
+2. Invoke it once with `CallbackHandler()` inside `dataset.evals_iterator(metrics=[TaskCompletionMetric(model=judge)])`.
+3. Separately, build an `LLMTestCase` and score it with GEval.
+4. Repeat with judge = `gpt-oss:120b-cloud`, `gpt-oss:20b-cloud` and local Qwen. Record which work, the time per call, and any errors (thinking tokens, JSON failures, 429s).
+5. Record in `spikes/README.md`: the exact working configuration, the versions (`uv pip list | grep -E "langchain|deepeval|ollama"`) and any workarounds.
+
+## Acceptance criteria
+- [ ] The script runs end to end and prints a score and reason for both metric types
+- [ ] `spikes/README.md` states which judges work, with timings and the exact config
+- [ ] `docs/models.md` is updated with the confirmed settings (the parameter names for thinking off, etc.)
+
+## Out of scope
+- Clean code, tests, real data.
+
+## Concepts to document
+- Test scripts and de-risking (why first) · LangChain callbacks · DeepEval traces and spans · LLM-as-a-judge with structured JSON output · Ollama cloud models vs local
+
+---
+
+## Handoff
+- **What changed:**
+- **Check results:**
+- **Deviations:**
+- **Follow-ups:**
+- **Concepts:**

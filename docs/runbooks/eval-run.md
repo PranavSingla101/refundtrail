@@ -1,0 +1,30 @@
+# Runbook: running evaluations
+
+**Who:**
+- Full or cloud-judged runs: **coordinator only.**
+- Workers: `make eval-smoke JUDGE=local` only.
+
+1. **Pre-flight:**
+   - `make check-models` (local Qwen and the judge both answer)
+   - `ollama ps`: only the agent model loaded
+   - Ask whether the user is using the Mac heavily right now. If yes, run small batches or schedule the run for later.
+2. **Smoke run first:** `make eval-smoke` (1 case, all metrics). Note the tokens, the time and which judge scored it.
+   - The first time, or after a model or judge change: ⚠️ tell the user the projected time and quota use for a full run, and wait for an OK.
+3. **Full run, in the background** (it takes the lock automatically):
+   - `make eval SET=dev` (or `SET=heldout`, `SET=attack`, `SET=video`)
+   - repeats: `make eval-repeat SET=heldout N=3`
+4. **If it stops on quota or 429:**
+   - the runner has saved its progress, so resume later with `make eval-resume RUN=<run_id>`
+   - or let it finish on the fallback judge (always labelled in the results)
+5. **Results:** `evals/results/<run_id>/`, containing:
+   - `meta.json`: git SHA, prompt hash, model digests, versions, date, judge(s), tokens, duration
+   - `scores.json`, `traces.jsonl`, `summary.md`
+6. **Commit:**
+   - `meta.json`, `scores.json` and `summary.md` (`eval: <set> run <run_id>`)
+   - `traces.jsonl` only if it's under 5 MB
+7. **Compare** with the previous run (`docs/runbooks/compare.md`), and add the headline numbers to `PROGRESS.md`.
+
+**Never:**
+- tune against `heldout` or `attack`
+- change thresholds without a `DECISIONS.md` entry
+- run two evals at once (the lock prevents it)

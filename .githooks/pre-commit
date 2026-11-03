@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# RefundTrail pre-commit: BLOCK secrets and private notes; only WARN on lint/test failures (D-013).
+# Applies to every tool and to the human, because it's a git hook (enabled by `make setup`).
+set -uo pipefail
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+[[ -z "$staged" ]] && exit 0
+block=0
+
+while IFS= read -r f; do
+  case "$f" in
+    .env|.env.*) [[ "$f" == ".env.example" ]] || { echo "⛔ $f is a secrets file and must not be committed."; block=1; } ;;
+    transcript.md|learn-concepts.md|*/transcript.md|*/learn-concepts.md)
+      echo "⛔ $f is a private study file (gitignored) and must not be committed."; block=1 ;;
+    *.pem|*.key|*id_rsa*) echo "⛔ $f looks like a private key."; block=1 ;;
+  esac
+done <<< "$staged"
+
+# Key-shaped strings in the added lines (cheap heuristic, not a full scanner).
+if git diff --cached -U0 -- . ':(exclude).env.example' | grep -E '^\+' | \
+   grep -E '(sk-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|(OLLAMA|OPENAI|GEMINI|ANTHROPIC)_API_KEY *= *["'"'"']?[A-Za-z0-9_-]{16,})' >/dev/null; then
+  echo "⛔ The staged changes contain something that looks like an API key."; block=1
+fi
+
+if (( block )); then
+  echo "   Unstage with: git restore --staged <file>   (before the first commit: git rm --cached <file>)"; exit 1
+fi
+
+# Warn-only quality checks (fast). make verify is the real gate at merge time.
+if [[ -f pyproject.toml ]] && command -v uv >/dev/null; then
+  if echo "$staged" | grep -qE '\.py$'; then
+    uv run --quiet ruff check . >/dev/null 2>&1 || echo "⚠️  ruff found lint issues (commit allowed; fix before merge: make lint)."
+    uv run --quiet pytest -q -x >/dev/null 2>&1 || echo "⚠️  tests are failing (commit allowed; fix before merge: make test)."
+  fi
+fi
+exit 0

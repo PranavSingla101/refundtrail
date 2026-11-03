@@ -1,0 +1,41 @@
+# Private study notes and personal onboarding docs (never committed)
+transcript.md
+learn-concepts.md
+KICKOFF-PROMPT.md
+SETUP-GUIDE.md
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+.coverage
+htmlcov/
+
+# DeepEval local cache / run artifacts
+.deepeval/
+.deepeval*
+eval-results/raw/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+
+# Claude Code per-machine settings (shared ones live in .claude/settings.json)
+.claude/settings.local.json
+
+# Harness
+.eval.lock/
+.review/
+spikes/*.log
+evals/drafts/*.tmp

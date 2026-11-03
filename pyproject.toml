@@ -1,0 +1,40 @@
+[project]
+name = "refundtrail"
+version = "0.1.0"
+description = "Evaluating and hardening a tool-using refund agent with 7 DeepEval metrics"
+requires-python = ">=3.12"
+dependencies = [
+    "deepeval>=4.3.2",
+    "langchain>=1.4.8",
+    "langchain-ollama>=1.1.0",
+    "langgraph>=1.2.19",
+    "pydantic>=2.14.2",
+    "python-dotenv>=1.2.4",
+]
+
+# No console script yet: the CLI entry point arrives with T-012 (the reference repo
+# declared a `main` that didn't exist; we don't repeat that).
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.3",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["spikes"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# deepeval auto-loads a pytest plugin (telemetry hooks); our tests never use it.
+addopts = "-q -p no:deepeval"
+asyncio_default_fixture_loop_scope = "function"
