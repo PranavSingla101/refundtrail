@@ -76,9 +76,19 @@ Also add `money(cents: int) -> str` (`2350` → `"$23.50"`) for messages. It's t
 ---
 
 ## Handoff (the worker fills this in)
-- **What changed:**
-- **Check results:** (paste the `make verify` summary and card-specific checks)
+- **What changed:** Created `src/refundtrail/contracts.py`, which defines every type the card lists, plus `money()`. All models inherit from `_Frozen` (`frozen=True, extra="forbid"`). Shared `Cents` (≥ 0) and `PositiveCents` (> 0) types enforce no negative money. Validators check: `units_refunded ≤ quantity`; per-line `net = gross − fee` on `LineDecision` and `TicketLine`; totals equal the line sums, plus `net = gross − fee` at the top level, on `RefundQuote` and `Ticket`; at least 1 line on `Order` and `Ticket`. Created `tests/test_contracts.py` with 33 tests.
+- **Check results:** `make verify` passes: ruff check, ruff format --check (35 files), and pytest (33 passed). `grep -n float src/refundtrail/contracts.py` matches only `duration_s`, `score` and `threshold`. `contracts.py` imports nothing from `refundtrail` (stdlib and pydantic only).
 - **Deviations from the card:**
-- **Requests for other files / contracts:**
+  - `refundable_units` and `eligible` are plain `@property`, not `@computed_field`. A computed field is written to `model_dump_json()`, and `extra="forbid"` then rejects it when the JSON is loaded back, which breaks the round-trip requirement. Consequence: the JSON doesn't contain these two values; consumers recompute them, or the runner adds them explicitly.
+  - `money()` adds a thousands separator (`120000` → `"$1,200.00"`) and handles negative cents (`-$2.50`).
+  - Small extra constraints: `RequestedLine.units` and `LineDecision.units_requested` are ≥ 1 when set; `TicketLine.units` ≥ 1; `restocking_fee_bps` is between 0 and 10000; `RunMeta.repeats` ≥ 1; `MetricScore.repeat` ≥ 0 (0-based). `Customer.orders` defaults to `()`, and `RunMeta` timestamps, `cloud_tokens` and `duration_s` have defaults.
+  - `ReasonCode` has exactly the 13 codes from the card (the user confirmed). A damage-qualified line is `eligible` with `damage_exception=True`; grocery outside its damage window is `not_returnable_category`.
+- **Requests for other files / contracts:** none.
 - **Follow-ups:**
-- **Concepts:** (for each: what it is · why we used it · where it is in the code · one gotcha)
+  - T-032 should decide whether `scores.json` and `meta.json` hold a list or an object wrapper. `MetricScore` is one row; a list can be validated with `TypeAdapter(tuple[MetricScore, ...])`.
+  - `RunMeta.versions` is a `dict`, so the frozen model is still not hashable. That's fine unless someone puts a `RunMeta` in a set.
+- **Concepts:**
+  - **Interface contracts, frozen before parallel work.** *What:* one module that every other card imports for its shared types. *Why:* workers in separate worktrees code against the same shapes, so merges don't fight over data formats. *Where:* `src/refundtrail/contracts.py`, the bottom of the import graph. *Gotcha:* a "small" change later ripples into every consumer, so after merge it needs a DECISIONS entry.
+  - **Pydantic v2 frozen models, validators and computed fields.** *What:* `ConfigDict(frozen=True, extra="forbid")` makes instances immutable and rejects unknown keys; `@model_validator(mode="after")` checks rules that span several fields; `Annotated[int, Field(ge=0)]` puts limits on a single field. *Why:* a bad quote or ticket can't even be constructed. *Where:* `_Frozen`, `_check_net` and `_check_totals`. *Gotcha:* `@computed_field` values appear in dumps, so with `extra="forbid"` they break the JSON round-trip. That's why we use plain `@property`. Also, "frozen" is shallow: a `dict` field (`RunMeta.versions`) can still be mutated in place.
+  - **Integer cents vs floats.** *What:* all money is an `int` number of cents. *Why:* floats can't represent 0.1 exactly (`0.1 + 0.2 != 0.3`), so totals drift and exact oracle comparisons fail. *Where:* the `Cents` type and every `*_cents` field; `money()` is for display only. *Gotcha:* percentages (the 10% fee) still produce fractions of a cent. The rounding (half-up per line, policy 3a) lives in the policy and oracle code, not here. Don't use Python's `round()`, which rounds half to even.
+  - **`StrEnum` reason codes vs free-text reasons.** *What:* a fixed set of string values such as `ReasonCode.OUTSIDE_WINDOW == "outside_window"`. *Why:* evals can compare outcomes exactly, while free text would need an LLM judge. *Where:* `ReasonCode`, mapped to policy rules in `REASON_TO_RULE` in the tests. *Gotcha:* adding a policy rule means adding a code and a mapping entry; the test fails if the mapping is incomplete.

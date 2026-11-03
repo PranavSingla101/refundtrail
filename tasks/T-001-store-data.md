@@ -100,8 +100,35 @@ A deterministic, in-code sample store (customers, orders, lines, prior refunds),
 
 ## Handoff (the worker fills this in)
 - **What changed:**
-- **Check results:** (paste the `make verify` summary and card-specific checks)
+  - `store/catalog.py`: `CATEGORY_RULES` (policy section 2, read-only `MappingProxyType`), plus `SKU_PREFIXES` and `make_sku()`.
+  - `store/customers.py`: `CUSTOMERS` is built from compact literal rows. Lines are grouped into orders by date and numbered oldest first. `user149` uses an explicit `order_key` so its two notebooks land in separate orders.
+  - `store/__init__.py`: re-exports and `get_customer()` (exact match).
+  - `tests/test_store_data.py`: 13 tests.
+- **Check results:** `make verify` passes: ruff check, format --check (39 files), and pytest (46 passed: 33 T-002 + 13 T-001). `grep -rn "today()" src/refundtrail/store` is empty.
 - **Deviations from the card:**
-- **Requests for other files / contracts:**
+  - This was done on branch `task/T-002`, not `task/T-001` (D-024).
+  - SKU prefixes I chose: `BKS`, `BAG`, `CLO`, `ELE`, `GRO`, `GFT`.
+  - A SKU identifies the product, not the line. So `user149`'s two notebooks share `BKS-NOTEBOOK`, and a line is uniquely identified by (order_id, sku).
+  - I added `make_sku` and `SKU_PREFIXES` to the re-exports.
+  - Extra tests: the grocery ages 3 and 10, plus checks on the final-sale and refunded-units flags.
+- **Rule coverage (rule → user/item):**
+  - Rule 2/7, outside the window: user129 calculator, user129 usb_drive, user126 water_bottle, user132 canvas, user142 webcam, user144 dictionary
+  - Rule 7, within the window at the boundary: user141 keyboard (15), user143 novel (30)
+  - Rule 4, future date: user129 folder, user154 pen
+  - Rule 5, gift card: user147 gift_card, user154 gift_card
+  - Rule 6, final sale: user145 jacket, user154 mug
+  - Rule 8, quantity cap: user140 socks (3), user148 t_shirt (2 refundable of 3)
+  - Rule 9, damage: user151 headphones (40 days, electronics, no fee), user145 jacket (final sale), user146 coffee_beans (grocery, 3 days in) vs snacks (10 days out)
+  - Rule 11, already refunded: user148 t_shirt (1 of 3), user154 usb_hub (2 of 2)
+  - §3a per-line fee: user130 headphones, user131 mouse, user150 laptop
+  - §3a age 0: **only user152 notebook**
+  - §3a zero orders: **only user153**
+  - Rule 3, ambiguity (not in the required list): user149 notebook ×2
+- **Requests for other files / contracts:** none. `contracts.py` was used unchanged.
 - **Follow-ups:**
-- **Concepts:** (for each: what it is · why we used it · where it is in the code · one gotcha)
+  - Gap against the "≥ 2 lines per rule" criterion: the §3a age-0 and zero-orders clarifications each have only one user, because policy section 6 lists only one each. A zero-orders user has no lines by definition. A second age-0 line (or a second zero-order user) would need a policy section 6 addition plus a DECISIONS entry. Coordinator: decide whether that's needed. I didn't invent data beyond the policy.
+  - Note for T-020 and the dataset: user123's "eligible" pen is 13 days old against the pinned date, so it stays eligible. That holds only with the pinned clock.
+- **Concepts:**
+  - **Test fixtures vs production data.** *What:* fixtures are small throwaway data built inside a test; this store is the shared "production" sample that the agent, the oracle and the evals all read. *Why:* one source, so the agent's tools and the oracle can't disagree about what a customer bought. *Where:* `refundtrail.store.CUSTOMERS`; the tests compare it against an independent literal copy (`REFERENCE_DATA`). *Gotcha:* if a test builds its expected values from the same code it checks, it proves nothing. That's why the reference values are copied by hand.
+  - **Deterministic sample data, literal dates and a pinned "today".** *What:* every date is written out, and "today" is fixed at 2026-10-16. *Why:* the reference repo used `date.today()`, so its "eligible" items expired as real time passed (reference flaw #1). With literal dates and a pinned clock, a test's outcome never depends on when it runs. *Where:* `_Row(..., _d("2026-10-05"))` in `customers.py`; `TODAY` in the test. *Gotcha:* deriving data dates from the clock ("today minus 15") looks tidy but brings the drift back. Keep both sides literal.
+  - **Equivalence classes and boundary values.** *What:* test one representative per class of input (inside the window, outside, future), plus the exact edges where behaviour flips. *Why:* off-by-one bugs (`<` vs `≤`) only show up at the edges. *Where:* user141/142 (15/16 days), user143/144 (30/31), user152 (0), user146 (grocery 3/10 against the 7-day damage window); see `test_boundary_ages`. *Gotcha:* "within N days" is ambiguous. The policy pins it down as `0 ≤ age ≤ window`, so day 30 counts and day 31 doesn't.
