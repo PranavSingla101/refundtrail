@@ -5,7 +5,6 @@
 2. Open **that folder** (not the main one) in the tool the card suggests:
    - **Claude Code:** New session → choose the folder. Put it in the RefundTrail sidebar group.
    - **Antigravity:** in a Ghostty terminal, `cd` there and run `agy` (D-022). Use a mode that asks before edits; never use `--dangerously-skip-permissions`.
-   - **OpenCode:** in a Ghostty terminal, `cd` to the folder and run `opencode` (it reads `AGENTS.md`), on its cloud model. If it's switched to local Qwen, not while an eval is running.
 3. Paste this prompt (replace T-XXX):
 
 ```

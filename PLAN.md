@@ -21,7 +21,7 @@ A private-until-v1.0 GitHub repo where a stranger can clone, run `make setup && 
 - **Sessions:** a Claude **coordinator** plus parallel **workers**.
   - Claude: core and integration.
   - Antigravity: UI, docs, dataset drafting.
-  - OpenCode (cloud model, D-022): small, isolated tests and scripts.
+  - Claude Code workers: small, isolated tests and scripts (OpenCode dropped, D-028).
 - **Models:** local `qwen3.6-35b-iq3` agent. Judge: `gpt-oss:120b-cloud` on the Ollama **free tier**, falling back to `gpt-oss:20b-cloud`, then local Qwen. $0 spend.
 - **Mac must stay usable:** low concurrency, runs in the background, big runs when you're away.
 - **Stop at every ⚠️.** `agy` reviews at milestones only.
@@ -42,10 +42,10 @@ A private-until-v1.0 GitHub repo where a stranger can clone, run `make setup && 
 ### Phase 1: Baseline agent v0, faithful to the video (S2) ∥
 | Card | What | Tool |
 |---|---|---|
-| T-010 | `config.py` (env: models, base URL, budget) + `clock.py` (pinned today) + tests | OpenCode |
+| T-010 | `config.py` (env: models, base URL, budget) + `clock.py` (pinned today) + tests | Claude Code worker |
 | T-011 | Tools v0: the video's 4 tools adapted to the store (history, today, calculate, issue ticket). The **ticket trusts the LLM's amount**, as in the video; that's deliberate for the baseline | Claude |
-| T-012 | Prompt v0 (the video's rules, as versioned files) + `agent.py` (`create_agent`, `InMemorySaver`, `Answer`) + `cli.py` chat loop | Claude |
-| T-013 | Unit tests for the T-010/T-011 tools | OpenCode |
+| T-012 | Prompt v0 (the video's structure, stating our full policy in prose: prompt-only, D-027) + `agent.py` (`create_agent`, `InMemorySaver`, `Answer`) + `cli.py` chat loop | Claude |
+| T-013 | Unit tests for the T-011 tools | Claude Code worker |
 | T-014 | `learn/understanding_metrics/`: one toy example per metric | Antigravity |
 
 ### Phase 2: Oracle and datasets (S3–S4) ∥
@@ -55,7 +55,7 @@ A private-until-v1.0 GitHub repo where a stranger can clone, run `make setup && 
 | T-021 | Scenario generator: user × line × date offset × request type × phrasing → **dev / held-out / attack** sets (seeded, reproducible). Expected answers come from the oracle | Claude |
 | T-022 | ∥ Attack and edge-case drafts: injection, impersonation, future dates, exactly-at-window, already refunded, quantity overreach, final sale, fake damage claims, category confusion | Antigravity → `evals/drafts/` |
 | T-023 | **Severity taxonomy + exact money metric:** a custom DeepEval metric that checks the trace against the oracle (critical / high / medium / low) | Claude |
-| T-024 | Port the video's 7 goldens (the code has 7; its README says 8) to the new data (kept as a "video" set for comparison) | OpenCode |
+| T-024 | Port the video's 7 goldens (the code has 7; its README says 8) to the new data (kept as a "video" set for comparison) | Antigravity |
 
 ### Phase 3: Eval pipeline and baseline (S5) → 🏁 `v0-baseline`
 | Card | What | Tool |
@@ -69,11 +69,11 @@ A private-until-v1.0 GitHub repo where a stranger can clone, run `make setup && 
 ### Phase 4: Improvements v1 (S6–S7) → 🏁 `v1`
 | Card | What | Tool |
 |---|---|---|
-| T-040 | Round A, the video's fixes: no fake `user` argument on the date tool, an explicit unknown-user rule, expected tool arguments. Every metric change logged in DECISIONS | Claude |
+| T-040 | Round A, the video's fixes: no fake `user` argument on the date tool, expected tool arguments (the unknown-user wording is already in v0, D-027). Every metric change logged in DECISIONS | Claude |
 | T-041 | Round B, **code-enforced policy**: the agent decides through the policy engine; the ticket tool recomputes the amount, never trusting the LLM; per-line reasons | Claude |
 | T-042 | **Experiment:** prompt-only (v0) vs code-enforced (v1) on the attack set, plus a report. The headline finding | Claude |
 | T-043 | Human approval via LangGraph `interrupt()` before a ticket is issued (auto-approve in evals) | Claude |
-| T-044 | ∥ SQLite ticket store, idempotent: a line can't be refunded twice across sessions | OpenCode or Antigravity |
+| T-044 | ∥ SQLite ticket store, idempotent: a line can't be refunded twice across sessions | Claude Code worker |
 | M2 🏁 | v1 full run + compare against v0 → tag `v1` → `make review` → ⚠️🚀 | Coordinator |
 
 ### Phase 5: Reliability, UX, docs (S8–S10) → 🏁 `v1.0`
@@ -83,7 +83,7 @@ A private-until-v1.0 GitHub repo where a stranger can clone, run `make setup && 
 | T-051 | Multi-turn evals: scripted conversations, and a simulated user if DeepEval supports it | Claude |
 | T-052 | Labelling sheet → ⚠️ **the user labels 30 cases** → judge-vs-human agreement report | Antigravity (sheet) + Claude (report) |
 | T-053 | ∥ Streamlit demo: chat, live tool trace, Approve button | Antigravity |
-| T-054 | ∥ GitHub Actions: `make verify` on push | OpenCode |
+| T-054 | ∥ GitHub Actions: `make verify` on push | Antigravity |
 | T-055 | README (architecture diagram, results charts, findings), `docs/eval-card.md`, demo GIF | Antigravity + Claude |
 | M3 🏁 | `security-review` + `make review` → fixes → tag `v1.0` → ⚠️ the user decides on making it public | Coordinator |
 
@@ -92,13 +92,13 @@ A private-until-v1.0 GitHub repo where a stranger can clone, run `make setup && 
 |---|---|---|---|
 | S0 | T-000, T-003 test script | — | Approve the store policy, the first push |
 | S1 | T-001, T-002 | — | — |
-| S2 | T-011, T-012 | T-010, T-013 (OpenCode), T-014 (Antigravity) | — |
-| S3 | T-020 | T-022 (Antigravity), T-024 (OpenCode) | — |
+| S2 | T-011, T-012 | T-010, T-013 (Claude Code workers), T-014 (Antigravity) | — |
+| S3 | T-020 | T-024 (Antigravity); T-022 done early in S1 | — |
 | S4 | T-021, T-023 | — | — |
 | S5 | T-030, T-031, T-032 → M1 | T-033 (Antigravity) | OK the measured cost and time, push |
 | S6 | T-040, T-041 | T-044 | — |
 | S7 | T-042, T-043 → M2 | — | Push |
-| S8 | T-050 (runs while you're away), T-051 | T-053 (Antigravity), T-054 (OpenCode) | — |
+| S8 | T-050 (runs while you're away), T-051 | T-053, T-054 (Antigravity) | — |
 | S9 | T-052 report | T-052 sheet | **Label 30 cases** |
 | S10 | T-055, M3 | T-055 drafts | Public? |
 

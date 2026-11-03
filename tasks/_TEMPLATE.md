@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Phase / sitting** | <phase> / S<n> |
-| **Suggested tool + model** | <Claude Code (Opus) / Antigravity (Gemini 3.8 Flash High) / OpenCode (cloud model)> |
+| **Suggested tool + model** | <Claude Code (Opus) / Antigravity (Gemini 3.8 Flash High)> |
 | **Branch / worktree** | `task/T-XXX` · `../refundtrail-wt/T-XXX` (made by `make task T=T-XXX`) |
 | **Depends on** | <cards that must be merged first> |
 | **Size** | <S: <30 min · M: about 1 hr · L: 1–2 hrs> |

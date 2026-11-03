@@ -42,12 +42,11 @@ The env vars in `.env.example` (`AGENT_MODEL`, `JUDGE_MODEL`, `JUDGE_FALLBACKS`,
 
 ## Mac memory rules (32 GB, must stay usable)
 - One 14 GB local model loaded at a time. Check `ollama ps` before evals.
-- **Ollama loads a model once per context size.** The same `qwen3.6-35b-iq3` at `num_ctx` 16384 (agent) and 65536 (OpenCode) is two separate loads, or a reload each time the caller switches. Two loads are about 28 GB on a 32 GB Mac. So the rule below is about memory, not only speed.
-- **OpenCode runs on a cloud model (D-022)**, so it can run during evals. If it's ever switched back to local Qwen, don't run it during an eval (see the line above).
+- **Ollama loads a model once per context size.** The same `qwen3.6-35b-iq3` at `num_ctx` 16384 (agent) and 65536 (its Modelfile default) is two separate loads, or a reload each time the caller switches. Two loads are about 28 GB on a 32 GB Mac. So the rule below is about memory, not only speed.
 - Don't use for this project: Muse Glimmer (10 tok/s), Qwen 3.8 27B (7–8 tok/s), Gemma 4 12B, or smaller local models (slower on the M5, worse at tools).
 
 ## Your tools (confirmed 2026-11-03, D-022)
 All workers run in **Ghostty** terminals, each `cd`'d into its task worktree.
 - **Claude Code:** coordinator + core cards (Opus); extra Claude workers when needed.
 - **Antigravity:** the **`agy` CLI** (not the IDE), in a mode that asks before edits. Never `--dangerously-skip-permissions`.
-- **OpenCode:** on a **cloud model**, so it doesn't load a second local Qwen and can run while evals run. (Which cloud model: `____`, the user fills it in.)
+- **OpenCode:** not used (D-028). Claude Code and `agy` cover all worker cards.
