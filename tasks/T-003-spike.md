@@ -45,8 +45,8 @@ Prove, in under 100 lines, that the whole chain works on **current versions** be
 ---
 
 ## Handoff
-- **What changed:**
-- **Check results:**
-- **Deviations:**
-- **Follow-ups:**
-- **Concepts:**
+- **What changed:** `spikes/chain_spike.py` (agent + 1 tool + `Answer` → `evals_iterator` + `CallbackHandler` + TaskCompletion → `evaluate` + GEval, for each judge), `spikes/README.md` (versions, results table, exact config, 7 gotchas). `docs/models.md` "Settings" rewritten with the confirmed parameter names. D-023 (our own judge wrapper).
+- **Check results:** all 3 judges produce a score and reason for both metric types. 120b-cloud: TaskCompletion 0.96 / 0.97, GEval 1.0. 20b-cloud: 1.0 / 1.0, but **only with the fence-stripping wrapper** (DeepEval's stock `OllamaModel` raises `ValidationError: json_invalid`). Local Qwen: 1.0 / 1.0. Agent 3.7 s warm. No 429s seen.
+- **Deviations:** about 190 lines, not under 100: the judge wrapper (needed for 20b) and result printing took the space.
+- **Follow-ups:** T-030 (judge factory: `think`, `num_ctx`, fence-strip + retry, 429 backoff + fallback), T-031/T-032 (filter the `Answer` tool call out of `tools_called`), T-050 (judge drift at temperature 0 → repeats).
+- **Concepts:** see the S0 build log in `learn-concepts.md` (test scripts and de-risking, LangChain callbacks, DeepEval traces and spans, LLM-as-a-judge with structured JSON, Ollama cloud vs local, ToolStrategy vs ProviderStrategy).

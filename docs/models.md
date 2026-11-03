@@ -4,17 +4,22 @@
 | Role | Model | Where | Notes |
 |---|---|---|---|
 | **Agent** (the system under test) | `qwen3.6-35b-iq3:latest` | local Ollama | MoE, about 3B active, ~41 tok/s, 14 GB |
-| **Judge, default** | `gpt-oss:120b-cloud` | Ollama Cloud (free tier) | Different family from the agent. Tested 2026-11-03 with `make check-models`: valid JSON in about 1 s (no `ollama pull` needed). T-003 confirms it with DeepEval |
-| Judge fallback 1 | `gpt-oss:20b-cloud` | Ollama Cloud | Tested: correct tool call + valid judge JSON, about 2 s |
+| **Judge, default** | `gpt-oss:120b-cloud` | Ollama Cloud (free tier) | Different family from the agent. T-003: works with DeepEval (TaskCompletion + GEval), follows the JSON schema, 1–2 s per judge call |
+| Judge fallback 1 | `gpt-oss:20b-cloud` | Ollama Cloud | T-003: **ignores the JSON schema** (wraps it in fences); works only with our repair wrapper |
 | Judge fallback 2 ($0, offline) | `qwen3.6-35b-iq3:latest` | local | Noisier, grades its own work. Results labelled `judge=local` |
 | Reviewer (milestones) | `gemini-3.8-flash-high` via `agy` | Antigravity CLI | Read-only (`--mode plan`) |
 
 The env vars in `.env.example` (`AGENT_MODEL`, `JUDGE_MODEL`, `JUDGE_FALLBACKS`, `OLLAMA_BASE_URL`, …) override all of these.
 
-## Settings (confirmed in T-003; update after it)
-- **Agent:** temperature 0, thinking **off** (raw API `"think": false`; check the parameter name in `langchain-ollama`), `num_ctx` 16384, seed fixed.
-- **Judge:** temperature 0, JSON/schema output, low reasoning effort if supported.
-- **Concurrency:** start at `max_concurrent=1` (free tier; see below), with retry and exponential backoff on 429 errors.
+## Settings (confirmed in T-003, 2026-11-03; details and timings in `spikes/README.md`)
+- **Agent:** `ChatOllama(model=..., reasoning=False, temperature=0, num_ctx=16384, seed=7)`. In langchain-ollama 1.1.0, **thinking off is `reasoning=False`** (it sends `think: false`). `create_agent(..., response_format=Answer)` uses **ToolStrategy** for Ollama (the `Answer` arrives as a final tool call named `Answer`; filter it out of `tools_called`).
+- **Judge:** temperature 0, schema output, `options.num_ctx` 16384. DeepEval's stock `OllamaModel` is **not enough**; we wrap it (T-030) to:
+  - send `think`: `"low"` for gpt-oss (it can't be switched off), `False` for Qwen
+  - strip ```` ``` ```` fences, validate, and retry on invalid JSON (**`gpt-oss:20b-cloud` ignores the schema**; 120b follows it)
+  - back off on 429s (DeepEval's Ollama retry policy only retries network errors)
+- **Metrics:** pin `eval_mode="llm"` (DeepEval 4.3 has `hybrid`/`system_one` modes that call another model).
+- **Concurrency:** `AsyncConfig(max_concurrent=1)` to start (free tier; see below).
+- **Context size:** pin `num_ctx` 16384 on every call to local Qwen. Its Modelfile default is 65536, and a different size makes Ollama reload the model.
 
 ## Tested (2026-11-03)
 - `qwen3.6-35b-iq3` with `think:false`: tool call `get_user_purchase_history(user="user123")` correct at 41 tok/s; schema JSON `{"score","reason"}` in about 1 s.
