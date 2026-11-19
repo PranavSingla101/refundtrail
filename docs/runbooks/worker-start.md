@@ -4,7 +4,7 @@
 1. The coordinator has run `make task T=T-XXX`, so the worktree exists at `~/Documents/Projects/refundtrail-wt/T-XXX`.
 2. Open **that folder** (not the main one) in the tool the card suggests:
    - **Claude Code:** New session → choose the folder. Put it in the RefundTrail sidebar group.
-   - All worker cards use Claude Code (D-029). `agy` is used only for milestone reviews (`docs/runbooks/review.md`).
+   - All worker cards use Claude Code (D-029, D-030).
 3. Paste this prompt (replace T-XXX):
 
 ```

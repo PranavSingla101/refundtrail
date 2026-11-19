@@ -23,7 +23,7 @@ A private-until-v1.0 GitHub repo where a stranger can clone, run `make setup && 
   - Claude Code workers: every worker card, including UI, docs and dataset drafting (D-029; Antigravity and OpenCode dropped as workers).
 - **Models:** local `qwen3.6-35b-iq3` agent. Judge: `gpt-oss:120b-cloud` on the Ollama **free tier**, falling back to `gpt-oss:20b-cloud`, then local Qwen. $0 spend.
 - **Mac must stay usable:** low concurrency, runs in the background, big runs when you're away.
-- **Stop at every ⚠️.** `agy` reviews at milestones only.
+- **Stop at every ⚠️.** Claude reviews at milestones only (D-030).
 
 ## Markers
 ⚠️ needs the user · 💾 commit · 🚀 push (after approval) · 🏁 milestone/tag · ∥ can run in parallel

@@ -52,7 +52,7 @@ make eval-smoke    1 case, all metrics. Workers: JUDGE=local only
 make eval          full dev-set run (coordinator only)
 make compare A=<run_id> B=<run_id>
 make task T=T-XXX  create a worktree + branch for a card (coordinator)
-make review        agy review of changes (milestones only)
+make review        milestone review diff for the Claude reviewer (milestones only)
 make demo          Streamlit app
 ```
 Always run Python through `make` or `uv run`, never bare `python`.

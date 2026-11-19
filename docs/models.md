@@ -7,7 +7,7 @@
 | **Judge, default** | `gpt-oss:120b-cloud` | Ollama Cloud (free tier) | Different family from the agent. T-003: works with DeepEval (TaskCompletion + GEval), follows the JSON schema, 1–2 s per judge call |
 | Judge fallback 1 | `gpt-oss:20b-cloud` | Ollama Cloud | T-003: **ignores the JSON schema** (wraps it in fences); works only with our repair wrapper |
 | Judge fallback 2 ($0, offline) | `qwen3.6-35b-iq3:latest` | local | Noisier, grades its own work. Results labelled `judge=local` |
-| Reviewer (milestones) | `gemini-3.8-flash-high` via `agy` | Antigravity CLI | Read-only (`--mode plan`) |
+| Reviewer (milestones) | Claude (`reviewer` subagent, Opus) | Claude Code | Read-only (D-030) |
 
 The env vars in `.env.example` (`AGENT_MODEL`, `JUDGE_MODEL`, `JUDGE_FALLBACKS`, `OLLAMA_BASE_URL`, …) override all of these.
 
@@ -48,5 +48,5 @@ The env vars in `.env.example` (`AGENT_MODEL`, `JUDGE_MODEL`, `JUDGE_FALLBACKS`,
 ## Your tools (confirmed 2026-11-03, D-022)
 All workers run in **Ghostty** terminals, each `cd`'d into its task worktree.
 - **Claude Code:** coordinator + **every worker card** (D-029).
-- **Antigravity:** the **`agy` CLI** is kept only for the read-only milestone review (D-014), in `--mode plan`. Never `--dangerously-skip-permissions`. No worker cards.
+- **Antigravity (`agy`):** not used (D-029, D-030).
 - **OpenCode:** not used (D-028).

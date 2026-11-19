@@ -29,8 +29,7 @@
       "Bash(ollama pull:*)",
       "Bash(uv add:*)",
       "Bash(uv remove:*)",
-      "Bash(gh:*)",
-      "Bash(agy:*)"
+      "Bash(gh:*)"
     ],
     "deny": [
       "Read(./.env)",

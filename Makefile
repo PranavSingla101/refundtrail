@@ -78,7 +78,7 @@ task-clean: ## Remove a card's worktree (keeps the branch): T=T-XXX
 board: ## Show the task board
 	@cat tasks/BOARD.md
 
-review: ## Milestone review with agy (read-only): BASE=<ref>
+review: ## Prepare a milestone review (diff for the Claude reviewer): BASE=<ref>
 	@scripts/review.sh $(BASE)
 
 demo: ## Streamlit demo

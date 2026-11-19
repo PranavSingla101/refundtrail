@@ -16,4 +16,4 @@
    - the metrics and results we saw, and what they mean
    - 3 self-check questions, with the answers in a collapsed `<details>` block
 7. **Commit:** `docs: progress S<n>`.
-8. **Push:** ⚠️ ask the user, then `git push`. At milestones, also tag (`git tag v0-baseline` etc.) and push the tag, after the `agy-review` runbook.
+8. **Push:** ⚠️ ask the user, then `git push`. At milestones, also tag (`git tag v0-baseline` etc.) and push the tag, after the milestone review (`docs/runbooks/review.md`).

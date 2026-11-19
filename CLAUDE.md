@@ -19,10 +19,10 @@ Start from `PROGRESS.md` (the first-sitting kickoff prompt is private and gitign
 | `test-writer` | pytest tests for pure code (tools, clock, policy, oracle). Never calls an LLM |
 | `scenario-designer` | drafting dataset or attack scenarios into `evals/drafts/` |
 | `eval-analyst` | reading a run's results and traces, classifying each failure (agent / dataset / rubric / judge). Read-only |
-| `reviewer` | milestone reviews: runs `scripts/review.sh` (agy/Gemini) plus its own checklist. Read-only |
+| `reviewer` | milestone reviews: runs `scripts/review.sh` and the checklist review (D-030). Read-only |
 
 ## Skills (`.claude/skills/`)
-`eval-run`, `eval-compare`, `add-scenario`, `agy-review`, `wrap-up`. Each one is a thin wrapper around the matching runbook in `docs/runbooks/`, so other tools can follow the same steps.
+`eval-run`, `eval-compare`, `add-scenario`, `milestone-review`, `wrap-up`. Each one is a thin wrapper around the matching runbook in `docs/runbooks/`, so other tools can follow the same steps.
 
 ## Claude-only guardrails
 - `.claude/settings.json`:
