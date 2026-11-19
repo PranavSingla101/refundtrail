@@ -37,11 +37,11 @@ Seven tiny, runnable scripts, one per DeepEval metric we use, plus a README. The
 One section per metric: **what it measures** (one sentence) · **inputs** (trace vs `LLMTestCase`; which fields) · **how the score is computed** (from the DeepEval source, in plain words) · **reference-based or not** · **how it can mislead** (one example) · **the run command** and the scores you got (good vs bad). Start with a short "trace metrics vs single-turn metrics" section, and end with a table of all 7.
 
 ## Acceptance criteria
-- [ ] Each of the 7 scripts runs with `uv run python learn/understanding_metrics/<name>.py` and prints a score and reason for a good and a bad case
-- [ ] For every metric, the good case scores higher than the bad case (paste the numbers in Handoff; if one doesn't, explain why: that's a finding, not a failure)
-- [ ] The README has all 7 sections plus the summary table, with the scores you observed
-- [ ] `grep -rn "openai\|cloud" learn/understanding_metrics/*.py` is empty (local judge only)
-- [ ] `make verify` passes (ruff lints `learn/` too)
+- [x] Each of the 7 scripts runs with `uv run python learn/understanding_metrics/<name>.py` and prints a score and reason for a good and a bad case
+- [x] For every metric, the good case scores higher than the bad case (paste the numbers in Handoff; if one doesn't, explain why: that's a finding, not a failure)
+- [x] The README has all 7 sections plus the summary table, with the scores you observed
+- [x] `grep -rn "openai\|cloud" learn/understanding_metrics/*.py` is empty (local judge only)
+- [x] `make verify` passes (ruff lints `learn/` too)
 
 ## Out of scope
 - Anything under `src/`, `evals/`, `tests/` or `spikes/`. The real judge factory (T-030) and metric runners (T-031/T-032).
@@ -57,8 +57,81 @@ One section per metric: **what it measures** (one sentence) · **inputs** (trace
 
 ## Handoff (the worker fills this in)
 - **What changed:**
-- **Check results:** (paste each script's good/bad scores and the `make verify` summary)
+  - New folder `learn/understanding_metrics/`:
+    - `_common.py`: learning copy of `ThinkOllamaModel`, the toy tools (`multiply`, `get_weather`, a deliberately broken `multiply`), `make_agent`, `ask`, and `score_trace` / `score_case` / `show`.
+    - 7 metric scripts, each scoring GOOD vs BAD (3 add a MISLEADING case).
+    - `README.md`: 7 sections plus the summary table.
+  - Nothing outside the owned files was touched.
+- **Check results:** local Qwen judge, 2026-11-19, run one at a time; `ollama ps` showed only `qwen3.6-35b-iq3:latest` at 16384; no eval lock held.
+
+  | Script | Good | Bad | Extra |
+  |---|---|---|---|
+  | task_completion | 1.00 ✅ | 0.00 ❌ | MISLEADING (invents the weather): 0.50, and 1.00 on an earlier run |
+  | step_efficiency (`threshold=None`) | 1.00 | 0.25 | – |
+  | plan_quality | 1.00 ✅ | 0.25 ❌ | – |
+  | plan_adherence | 1.00 ✅ | 0.00 ❌ | – |
+  | tool_correctness | 1.00 ✅ | 0.00 ❌ | – |
+  | argument_correctness | 1.00 ✅ | 0.00 ❌ | MISLEADING (no tool calls): 1.00 ✅ |
+  | answer_correctness (GEval) | 1.00 ✅ | 0.00 ❌ | – |
+
+  - Good beats bad for all 7 metrics.
+  - `grep -rn "openai\|cloud" learn/understanding_metrics/*.py` is empty.
+  - `make verify`: ruff "All checks passed!", 54 files formatted, 53 tests passed.
 - **Deviations from the card:**
-- **Requests for other files / contracts:**
-- **Follow-ups:**
-- **Concepts:** (for each: what it is · why we used it · where it is in the code · one gotcha)
+  - Some scripts have a third MISLEADING case, on purpose, to show each metric's trap.
+  - No `response_format` in the toy agent, so there's no `Answer` tool to filter.
+  - `_common.py` sets `DEEPEVAL_TELEMETRY_OPT_OUT=1` itself (before importing deepeval), because the scripts run with bare `uv run python`, not through `make`.
+  - The scripts hide DeepEval's summary banner (it prints even with `print_results=False`) with `redirect_stdout`.
+- **Requests for other files / contracts:** none.
+- **Follow-ups (findings for later cards):**
+  1. **Trace size vs judge context (T-031/T-032, T-030):**
+     - A 5-tool-call toy trace serialized to about 22k tokens, more than the 16k `num_ctx`, so the local judge returned HTTP 400.
+     - Every LLM span repeats the full history and the tool schemas.
+     - The real refund traces (more tools, longer policy prompt) will hit this with the local judge. Decide whether to trim span payloads, use a larger context for the judge only (memory rule!), or use only the larger-context cloud judges for trace metrics.
+  2. **PlanQuality / PlanAdherence return 1.0 when no plan is in the trace.**
+     - Our agent runs with `reasoning=False` and writes no plan text unless told to.
+     - T-031 must either make the agent state a plan, or report "no plan" separately (not as a 1.0).
+  3. **ArgumentCorrectness returns 1.0 when no tools were called.** Report it next to ToolCorrectness, or treat it as n/a when `tools_called` is empty.
+  4. **The judge reads the system prompt from the trace.** StepEfficiency marked a good agent down because the prompt "forced" tool use. Worth checking with the v0 policy prompt (D-027).
+  5. **The judge's tool-selection half of ToolCorrectness gave a wrong reason** (it said multiply was "correctly selected" when nothing was called). Only the min() with the code half saved the score.
+  6. **TaskCompletion varied between runs:** 1.00 then 0.50 on the same invented-weather case at temperature 0 (agent output differed slightly). This confirms spike gotcha 5; it matters for T-050.
+- **Concepts:**
+  - **Trace metrics vs single-turn metrics (trace, span)**
+    - *What:*
+      - A trace is the tree of everything an agent did on one request.
+      - Each node is a span: an agent span, LLM calls (input messages and output), tool calls (args and result).
+      - Trace metrics judge that tree. Single-turn metrics judge one hand-filled `LLMTestCase` (input, output, tools_called, expected…).
+    - *Why:* process questions (plan, efficiency, adherence) need the trace. Correctness questions only need the test case and are cheaper.
+    - *Where:* `_common.py` `score_trace` (runs the agent inside `evals_iterator` with `CallbackHandler`) vs `score_case` (`evaluate(test_cases=...)`).
+    - *Gotcha:* the trace JSON is big and grows about quadratically with steps. 5 tool calls overflowed the 16k judge context.
+  - **Reference-based vs reference-free**
+    - *What:*
+      - Reference-based metrics compare against something we provide: `expected_tools` (ToolCorrectness), `expected_output` (G-Eval answer correctness).
+      - Reference-free metrics judge plausibility from the input or trace alone (TaskCompletion, StepEfficiency, Plan*, ArgumentCorrectness).
+    - *Why:* reference-free metrics scale (no labels needed) but can't know the truth. Reference-based metrics catch wrong-but-plausible answers.
+    - *Where:* the `LLMTestCase` fields used in each script.
+    - *Gotcha:* TaskCompletion gave up to 1.00 to an invented weather report. Only a reference (or the oracle) catches that.
+  - **How G-Eval works**
+    - *What:*
+      1. You give `criteria` (or explicit `evaluation_steps`) and the fields to show.
+      2. With criteria only, the judge first writes evaluation steps.
+      3. The judge applies the steps and returns a score from 0 to 10, which DeepEval normalizes to 0–1. With logprob-capable judges, the score is weighted by token probabilities; with Ollama, it's the plain integer.
+    - *Why:* a custom "answer correctness" metric in plain English, with no new code.
+    - *Where:* `answer_correctness.py` `metric()`.
+    - *Gotcha:* fixed `evaluation_steps` make it more repeatable than `criteria` (the steps aren't regenerated each run). GEval has no `eval_mode` argument.
+  - **Thresholds and observe-only metrics**
+    - *What:*
+      - `threshold` turns a score into pass/fail (`score >= threshold`).
+      - `threshold=None` makes the metric observe-only: `success=None`, the score is reported but never gates.
+    - *Why:* some metrics (like StepEfficiency) are useful to watch before we trust them enough to gate on.
+    - *Where:* `step_efficiency.py` (None); the others use 0.7. `show()` prints "observe-only".
+    - *Gotcha:* `strict_mode=True` silently changes the threshold to 1 and turns any score below it into 0.
+  - **Why a judge can be wrong, and good-vs-bad pairs**
+    - *What:* the judge is itself an LLM:
+      - it judges text, not truth
+      - it reads things it shouldn't (the system prompt)
+      - it drifts between runs
+      - some metrics short-circuit to 1.0 (no plan, no tool calls)
+    - *Why:* a good/bad pair is a cheap sanity check. If the metric can't separate an obviously good case from an obviously bad one, it's broken for our use before we look at real data.
+    - *Where:* every script.
+    - *Gotcha:* three of my first-draft "bad" cases did not score lower, each for a different reason (agent ignored its prompt, judge penalized the system prompt, agent ignored a broken tool). Build the pair, then *check* that the bad case really behaves badly.
