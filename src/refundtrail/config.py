@@ -1,0 +1,109 @@
+"""Settings read from the environment, with every default in one place.
+
+`load_settings` is pure (it reads only the mapping it is given) so tests can pass explicit
+values. `get_settings` is the app entry point: it loads `.env` without overriding real
+environment variables, then caches the result.
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Callable, Mapping
+from datetime import date
+from functools import cache
+
+from dotenv import load_dotenv
+from pydantic import BaseModel, ConfigDict
+
+DEFAULT_TODAY = date(2026, 10, 16)
+
+
+class Settings(BaseModel):
+    """Runtime settings. Frozen so nothing can change them after startup."""
+
+    model_config = ConfigDict(frozen=True)
+
+    ollama_base_url: str = "http://localhost:11434"
+    agent_model: str = "qwen3.6-35b-iq3:latest"
+    agent_num_ctx: int = 16384
+    agent_seed: int = 7
+    judge_model: str = "gpt-oss:120b-cloud"
+    judge_fallbacks: tuple[str, ...] = ("gpt-oss:20b-cloud", "qwen3.6-35b-iq3:latest")
+    judge_max_concurrent: int = 1
+    today: date = DEFAULT_TODAY
+    eval_max_cloud_tokens_per_run: int = 2_000_000
+    eval_budget_usd: float = 0.0
+
+
+def _get(env: Mapping[str, str], name: str) -> str | None:
+    """Return the stripped value, or None when unset or blank (blank counts as unset)."""
+    raw = env.get(name)
+    if raw is None or not raw.strip():
+        return None
+    return raw.strip()
+
+
+def _parse_int(name: str, raw: str, *, minimum: int | None = None) -> int:
+    try:
+        value = int(raw)
+    except ValueError:
+        raise ValueError(f"{name} must be an integer, got {raw!r}") from None
+    if minimum is not None and value < minimum:
+        raise ValueError(f"{name} must be >= {minimum}, got {value}")
+    return value
+
+
+def _parse_float(name: str, raw: str) -> float:
+    try:
+        return float(raw)
+    except ValueError:
+        raise ValueError(f"{name} must be a number, got {raw!r}") from None
+
+
+def _parse_date(name: str, raw: str) -> date:
+    try:
+        return date.fromisoformat(raw)
+    except ValueError:
+        raise ValueError(f"{name} must be a date in YYYY-MM-DD form, got {raw!r}") from None
+
+
+def _parse_list(name: str, raw: str) -> tuple[str, ...]:
+    items = tuple(part.strip() for part in raw.split(",") if part.strip())
+    if not items:
+        raise ValueError(f"{name} must list at least one model, got {raw!r}")
+    return items
+
+
+# env var -> (field name, parser). Parsers get the variable name so errors can name it.
+_FIELDS: dict[str, tuple[str, Callable[[str, str], object]]] = {
+    "OLLAMA_BASE_URL": ("ollama_base_url", lambda _n, v: v),
+    "AGENT_MODEL": ("agent_model", lambda _n, v: v),
+    "AGENT_NUM_CTX": ("agent_num_ctx", lambda n, v: _parse_int(n, v, minimum=1)),
+    "AGENT_SEED": ("agent_seed", _parse_int),
+    "JUDGE_MODEL": ("judge_model", lambda _n, v: v),
+    "JUDGE_FALLBACKS": ("judge_fallbacks", _parse_list),
+    "JUDGE_MAX_CONCURRENT": ("judge_max_concurrent", lambda n, v: _parse_int(n, v, minimum=1)),
+    "REFUNDTRAIL_TODAY": ("today", _parse_date),
+    "EVAL_MAX_CLOUD_TOKENS_PER_RUN": (
+        "eval_max_cloud_tokens_per_run",
+        lambda n, v: _parse_int(n, v, minimum=0),
+    ),
+    "EVAL_BUDGET_USD": ("eval_budget_usd", _parse_float),
+}
+
+
+def load_settings(env: Mapping[str, str]) -> Settings:
+    """Build Settings from `env` only. Unset or blank variables keep their defaults."""
+    values: dict[str, object] = {}
+    for var, (field, parse) in _FIELDS.items():
+        raw = _get(env, var)
+        if raw is not None:
+            values[field] = parse(var, raw)
+    return Settings(**values)
+
+
+@cache
+def get_settings() -> Settings:
+    """Settings for this process: `.env` (never overriding real env vars), then os.environ."""
+    load_dotenv(override=False)
+    return load_settings(os.environ)
