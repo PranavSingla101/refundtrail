@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Phase / sitting** | 1 / S2 |
-| **Suggested tool + model** | Antigravity `agy` CLI (Gemini 3.8 Flash High), in a mode that asks before edits |
+| **Suggested tool + model** | Claude Code worker (D-029) |
 | **Branch / worktree** | `task/T-014` · `../refundtrail-wt/T-014` (made by `make task T=T-014`) |
 | **Depends on** | T-000, T-003 merged (the judge wrapper to copy lives in `spikes/chain_spike.py`) |
 | **Size** | L (1–2 hrs) |

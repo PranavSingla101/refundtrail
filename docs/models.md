@@ -47,6 +47,6 @@ The env vars in `.env.example` (`AGENT_MODEL`, `JUDGE_MODEL`, `JUDGE_FALLBACKS`,
 
 ## Your tools (confirmed 2026-11-03, D-022)
 All workers run in **Ghostty** terminals, each `cd`'d into its task worktree.
-- **Claude Code:** coordinator + core cards (Opus); extra Claude workers when needed.
-- **Antigravity:** the **`agy` CLI** (not the IDE), in a mode that asks before edits. Never `--dangerously-skip-permissions`.
-- **OpenCode:** not used (D-028). Claude Code and `agy` cover all worker cards.
+- **Claude Code:** coordinator + **every worker card** (D-029).
+- **Antigravity:** the **`agy` CLI** is kept only for the read-only milestone review (D-014), in `--mode plan`. Never `--dangerously-skip-permissions`. No worker cards.
+- **OpenCode:** not used (D-028).
