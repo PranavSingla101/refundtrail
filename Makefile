@@ -19,7 +19,7 @@ CASE_ARG  := $(if $(CASE),--case $(CASE),)
 need = @test -e $(1) || { echo "⏳ $(1) doesn't exist yet. It's built in card $(2) (see PLAN.md)."; exit 1; }
 
 .PHONY: help setup check-models lint format test verify eval-smoke eval eval-repeat eval-resume \
-	    rescore compare task task-clean board review demo
+	    rescore compare task task-clean board review demo chat
 
 help: ## List commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-14s\033[0m %s\n",$$1,$$2}'
@@ -74,6 +74,9 @@ task: ## Create a worktree + branch for a card: T=T-XXX
 
 task-clean: ## Remove a card's worktree (keeps the branch): T=T-XXX
 	@scripts/clean_task.sh $(T) $(WT_ROOT)
+
+chat: ## Chat with the refund agent in the terminal (ARGS="--tools" to show tool calls)
+	uv run refundtrail $(ARGS)
 
 board: ## Show the task board
 	@cat tasks/BOARD.md

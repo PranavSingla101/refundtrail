@@ -1,0 +1,84 @@
+"""The refund agent: a local Ollama model, the v0 tools, structured output and short-term memory."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from langchain.agents import create_agent
+from langchain_core.language_models import BaseChatModel
+from langchain_ollama import ChatOllama
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.types import Checkpointer
+from pydantic import BaseModel, Field
+
+from refundtrail.config import Settings, get_settings
+from refundtrail.prompts import load_prompt
+from refundtrail.tools import V0_TOOLS
+
+# create_agent delivers the structured output as a final tool call with this name (ToolStrategy,
+# because ChatOllama has no provider profile). Filter it out of anything that counts tool calls.
+ANSWER_TOOL_NAME = "Answer"
+
+
+class Answer(BaseModel):
+    """The agent's final reply for one turn. Field descriptions are instructions to the model."""
+
+    answer: str = Field(description="What you say to the customer.")
+    conversation: bool = Field(
+        default=True,
+        description=(
+            "True while you still need something from the customer; "
+            "False once a decision is given or the request is fully answered."
+        ),
+    )
+
+
+def build_model(settings: Settings | None = None) -> ChatOllama:
+    """The agent's chat model, configured from Settings (thinking off, deterministic options)."""
+    s = settings or get_settings()
+    return ChatOllama(
+        model=s.agent_model,
+        base_url=s.ollama_base_url,
+        reasoning=False,
+        temperature=0,
+        num_ctx=s.agent_num_ctx,
+        seed=s.agent_seed,
+    )
+
+
+def build_agent(
+    version: str = "v0",
+    *,
+    model: BaseChatModel | None = None,
+    checkpointer: Checkpointer | None = None,
+):
+    """Compile the tool-calling agent for a prompt version. Each conversation needs a thread_id."""
+    return create_agent(
+        model=model or build_model(),
+        tools=V0_TOOLS,
+        system_prompt=load_prompt(version),
+        response_format=Answer,
+        checkpointer=checkpointer or InMemorySaver(),
+    )
+
+
+def extract_answer(response: dict[str, Any]) -> tuple[Answer, bool]:
+    """Return (Answer, structured) from an agent response.
+
+    Local Qwen sometimes ends a turn with plain text instead of calling the Answer tool, which
+    leaves `structured_response` as None. Then the last AI message's text is used, with
+    conversation=True (the safe default: keep talking). `structured` is False in that case, so
+    evals can count how often the output contract was broken instead of hiding it.
+    """
+    structured = response.get("structured_response")
+    if isinstance(structured, Answer):
+        return structured, True
+    text = next(
+        (
+            str(m.content)
+            for m in reversed(response.get("messages", []))
+            if getattr(m, "type", None) == "ai" and m.content
+        ),
+        "",
+    )
+    return Answer(answer=text, conversation=True), False
