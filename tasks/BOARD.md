@@ -14,7 +14,7 @@ Only the **coordinator** edits this file. Statuses: `draft` → `ready` (card wr
 | T-013 | Unit tests for tools v0 | 1 | Claude (coordinator) | merged | `task/T-013` | S2 · 46 tests, 7 `test_flaw_*`; 152 total |
 | T-014 | understanding_metrics toy examples | 1 | Claude Code worker | merged | `task/T-014` | S2 · 7 scripts, good > bad on all; 6 findings for T-030–T-050 |
 | T-020 | Oracle: correct refund from the policy | 2 | Claude (coordinator) | merged | `task/T-020` | S3 · 61 hand-computed tests; 14/14 mutants caught; D-031 |
-| T-021 | Scenario generator: dev / held-out / attack sets | 2 | Claude (coordinator) | in-progress | `task/T-021` · `../refundtrail-wt/T-021` | S3 · drafts annotated by subagent (blind) |
+| T-021 | Scenario generator: dev / held-out / attack sets | 2 | Claude (coordinator) | merged | `task/T-021` | S3 · dev 61 · held-out 63 · attack 40; D-032 |
 | T-022 | Attack + edge-case scenario drafts | 2 | Antigravity (`agy`, Ghostty) | merged | `task/T-022` | S1 · 78 drafts (40 attack, 19 dev, 19 held-out); 3 ambiguities → D-026 |
 
 Later cards (T-020…T-055) are listed in `PLAN.md`; they get added here when written.
