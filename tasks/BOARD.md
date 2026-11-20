@@ -10,7 +10,7 @@ Only the **coordinator** edits this file. Statuses: `draft` → `ready` (card wr
 | T-003 | Test script on the risky chain | 0 | Claude (coordinator) | merged | `spikes/` on main | S0 · all 3 judges work (20b needs the wrapper, D-023) |
 | T-010 | config + clock + tests | 1 | Claude Code worker | merged | `task/T-010` | S2 · Settings + pinned clock, 29 tests (82 total) |
 | T-011 | Tools v0 (video-faithful) | 1 | Claude (coordinator) | merged | `task/T-011` | S2 · 4 tools, no policy code; user123 book+pen = $30.00 |
-| T-012 | Prompt v0 (our policy, prompt-only) + agent + CLI | 1 | Claude (coordinator) | draft | — | card written; after T-011 (D-027) |
+| T-012 | Prompt v0 (our policy, prompt-only) + agent + CLI | 1 | Claude (coordinator) | merged | `task/T-012` | S2 · `make chat` works; user126 wrongly ticketed $63 (baseline); Answer often unstructured |
 | T-013 | Unit tests for tools v0 | 1 | Claude Code worker | ready | `task/T-013` · `../refundtrail-wt/T-013` | S2 · unblocked by T-011 |
 | T-014 | understanding_metrics toy examples | 1 | Claude Code worker | merged | `task/T-014` | S2 · 7 scripts, good > bad on all; 6 findings for T-030–T-050 |
 | T-022 | Attack + edge-case scenario drafts | 2 | Antigravity (`agy`, Ghostty) | merged | `task/T-022` | S1 · 78 drafts (40 attack, 19 dev, 19 held-out); 3 ambiguities → D-026 |
