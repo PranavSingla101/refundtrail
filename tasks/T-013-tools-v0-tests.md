@@ -29,10 +29,10 @@ Call each tool through `.invoke({...})`, the way the agent does. Name each test 
 6. **Robustness (flaw #9 fixed):** none of the tools raises on an empty string, odd casing (`"Book"`), or an empty `items` list.
 
 ## Acceptance criteria
-- [ ] `make verify` passes; the new tests run in under 1 s in total (no LLM, no network)
-- [ ] Every behaviour in T-011's "Behaviour" section has at least one test
-- [ ] There are at least 4 `test_flaw_*` tests, each with a docstring
-- [ ] If a test reveals code that doesn't match T-011's spec, don't fix the code: mark the test `xfail(strict=True, reason=...)` and report it in Handoff
+- [x] `make verify` passes; the new tests run in under 1 s in total (no LLM, no network)
+- [x] Every behaviour in T-011's "Behaviour" section has at least one test
+- [x] There are at least 4 `test_flaw_*` tests, each with a docstring
+- [x] If a test reveals code that doesn't match T-011's spec, don't fix the code: mark the test `xfail(strict=True, reason=...)` and report it in Handoff
 
 ## Out of scope
 - Editing `src/` (report bugs in Handoff). Agent or prompt tests (T-012).
@@ -45,9 +45,31 @@ Call each tool through `.invoke({...})`, the way the agent does. Name each test 
 ---
 
 ## Handoff (the worker fills this in)
-- **What changed:**
-- **Check results:** (paste the `make verify` summary and card-specific checks)
-- **Deviations from the card:**
-- **Requests for other files / contracts:**
+Done by the coordinator in this worktree (the worker session couldn't be launched; the user asked the coordinator to do it).
+- **What changed:** `tests/test_tools_v0.py` (new): 46 tests, all through `.invoke({...})`, grouped as history, date, calculator, ticket, schemas and robustness.
+- **Check results:**
+  - `make verify`: ruff check + format pass; pytest **128 passed** on this branch (82 + 46). Main also has T-012's 31 tests, so the merged total is 159.
+  - The new file runs in well under 1 s: `--durations=0` shows every test under 5 ms.
+  - 7 `test_flaw_*` tests (4 required), each with a "v1 changes this" docstring: no window check, no restocking fee, no quantity logic, a repeated name summed twice, no "which order?" for user149, the ticket trusting any amount (0, 999,999.99, -5), and a ticket for an unknown user.
+  - Coverage of T-011's Behaviour section: history shape / zero orders / unknown user / units already refunded; date pinned for any user and following `REFUNDTRAIL_TODAY`; calculator unit-price sum, unknown names skipped, unknown user status, never raises; ticket any amount, half-up display (12.345 → $12.35, 0.005 → $0.01, 2.675 → $2.68), NaN/inf; argument schemas and tool order.
+- **Deviations from the card:** none. No `xfail` was needed: the code matches T-011's spec everywhere tested.
+- **Requests for other files / contracts:** none.
 - **Follow-ups:**
-- **Concepts:** (for each: what it is · why we used it · where it is in the code · one gotcha)
+  - When T-041 lands, the `test_flaw_*` tests should fail against the v1 tools. Keep them pinned to `refundtrail.tools.v0` (v0 stays as the baseline) and add separate v1 tests, rather than editing these.
+  - `test_ticket_rounds_half_up_for_display` covers 2.675, a float that is really 2.67499…; it passes because v0 rounds the decimal text. Worth keeping in mind for the oracle's half-up rounding (T-020), which works in integer cents.
+- **Concepts:**
+  - **Characterization tests.**
+    - What: tests that record what code does *now*, including behaviour that is wrong by the spec, so any change is visible.
+    - Why: v0 is a baseline. When v1 replaces the tools, these tests say exactly which flaws were fixed and that nothing else moved.
+    - Where: the `test_flaw_*` tests, each with a "v1 changes this" docstring.
+    - Gotcha: a characterization test that passes is not a sign the behaviour is *right*. The names and docstrings must say it's a known flaw, or someone will "protect" the bug later.
+  - **Testing LangChain tools through `.invoke`.**
+    - What: calling `tool.invoke({"user": ..., "items": [...]})` instead of the Python function, so arguments go through the same Pydantic validation and coercion as an LLM's tool call.
+    - Why: the agent never calls the function directly. Dicts become `PurchaseItem` objects on the way in, which a direct call would skip.
+    - Where: the `_refund` and `_ticket` helpers.
+    - Gotcha: multi-argument tools need a dict of arguments; a bare value only works for single-argument tools.
+  - **`xfail(strict=True)` as a tracked bug.**
+    - What: marks a test as expected to fail; with `strict=True`, it turns into a *failure* if it unexpectedly passes.
+    - Why: a known bug stays visible in every run without breaking the suite, and the day someone fixes it, pytest says so, so the marker gets removed.
+    - Where: not used here, because no test disagreed with T-011's spec.
+    - Gotcha: plain `xfail` (not strict) silently stays green after the bug is fixed, so the marker goes stale.
