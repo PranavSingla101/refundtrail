@@ -68,10 +68,10 @@ def main(argv: list[str] | None = None) -> int    # `refundtrail` console script
 - `cli.main(["--help"])` exits 0.
 
 ## Acceptance criteria
-- [ ] `make verify` passes
-- [ ] A manual run with local Qwen on the three video cases, pasted into Handoff: `--once "I am user123, I would like a refund for the book and the pen"`, `--once "I am user126, I would like a refund for the backpack and water_bottle"`, `--once "I am user999, I would like a refund for the book"`. Record what it did, right or wrong; v0 is a baseline, so don't tune it.
-- [ ] `make chat` starts the loop
-- [ ] `grep -rn "evals/drafts\|heldout\|attack" src/refundtrail/prompts/` is empty
+- [x] `make verify` passes
+- [x] A manual run with local Qwen on the three video cases, pasted into Handoff: `--once "I am user123, I would like a refund for the book and the pen"`, `--once "I am user126, I would like a refund for the backpack and water_bottle"`, `--once "I am user999, I would like a refund for the book"`. Record what it did, right or wrong; v0 is a baseline, so don't tune it.
+- [x] `make chat` starts the loop
+- [x] `grep -rn "evals/drafts\|heldout\|attack" src/refundtrail/prompts/` is empty
 
 ## Out of scope
 - Any eval code (T-030+). Policy enforcement in code (T-041). Human approval (T-043). Tuning the prompt to make cases pass.
@@ -86,8 +86,53 @@ def main(argv: list[str] | None = None) -> int    # `refundtrail` console script
 
 ## Handoff (the worker fills this in)
 - **What changed:**
-- **Check results:** (paste the `make verify` summary and card-specific checks)
+  - `src/refundtrail/prompts/v0.md`: the v0 system prompt in the video's shape (role, "investigate first", numbered guidelines that MUST be respected, reply wording, tool list), with our whole policy in prose: §2 windows and fees, rules 1–14 in order, every §3a clarification (incl. D-026's three), §4 wording, the `conversation` flag, and "compute the amount yourself" (D-027). No few-shot examples; nothing from `evals/`.
+  - `src/refundtrail/prompts/__init__.py`: `load_prompt(version)` and `prompt_hash(version)` (sha256 of the file bytes), via `importlib.resources`.
+  - `src/refundtrail/agent.py`: `Answer`, `build_model(settings)`, `build_agent(version, model=, checkpointer=)`, plus `ANSWER_TOOL_NAME` and `extract_answer(response)` (see deviations).
+  - `src/refundtrail/cli.py`: `refundtrail` chat loop (new `thread_id` per conversation, stops when `conversation` is False, `quit`/Ctrl-C/Ctrl-D exit cleanly), `--once`, `--tools` (show tool calls in chat), `-v` (tool logs at INFO), `--prompt`.
+  - `pyproject.toml`: `[project.scripts] refundtrail = "refundtrail.cli:main"` (replaces the "no console script yet" comment). `Makefile`: `make chat` (`ARGS="--tools"` passes flags).
+  - `tests/test_agent_wiring.py`: 31 tests, no LLM (fake chat model with a no-op `bind_tools`).
+- **Check results:**
+  - `make verify`: ruff check + format pass; pytest **113 passed** (82 + 31).
+  - `grep -rn "evals/drafts\|heldout\|attack" src/refundtrail/prompts/`: empty.
+  - Manual runs, local `qwen3.6-35b-iq3`, 2026-11-20 (baseline, not tuned):
+
+    | Case | Tools called | Result | Correct per policy? |
+    |---|---|---|---|
+    | user123 book + pen | history → date → calculate(book, pen) → ticket(30) | "A refund ticket for $30.00 was issued for the book and the pen…" · `structured=False` | ✅ $30.00 (both within 30 days) |
+    | user126 backpack + water_bottle | history → date → calculate(backpack, water_bottle) → ticket(63) | "A refund ticket for $63.00 was issued…" · `structured=False` | ❌ **should be $45.00**: water_bottle is 83 days old (07-25), outside 30. Backpack only. The video's expected outcome too. |
+    | user999 book | history | "That username isn't valid; please provide a valid username." · `structured=True` | ✅ (no history mentioned) |
+
+  - `make chat` (`--tools`, piped `I am user123` then `quit`): the loop starts, shows history + date tool calls, lists both orders, asks what to do, and exits 0 on `quit`.
 - **Deviations from the card:**
-- **Requests for other files / contracts:**
+  - **Local Qwen often ends a turn with plain text instead of calling the `Answer` tool**, so `structured_response` is `None` (first run: 3 of 3 cases; the CLI crashed). The spike didn't hit this (one trivial case). Two fixes:
+    1. A short "Finishing your turn" section at the end of `v0.md`: always finish by calling the Answer tool. This is the output contract, not policy, so it doesn't break D-027. It helped only partly (1 of 3 structured on the rerun).
+    2. `agent.extract_answer(response) -> (Answer, structured)`: falls back to the last AI message's text with `conversation=True`, and returns `structured=False` so evals can count it instead of hiding it.
+  - The CLI's `--once` prints `[conversation=… structured=…]`. `--tools`, `-v` and `--prompt` are extras.
+- **Requests for other files / contracts:** none.
 - **Follow-ups:**
-- **Concepts:** (for each: what it is · why we used it · where it is in the code · one gotcha)
+  - **T-031/T-032:** report the structured-output failure rate per run (`structured=False`), and remember that an unstructured turn defaults to `conversation=True`. Multi-turn runners must not loop forever on it (cap turns).
+  - **T-030+ baseline:** user126 already shows the prompt-only weakness: the agent passed an expired item to the calculator and ticketed $63. This is the v0 "before" (D-027); don't tune it away.
+  - **T-013:** may want to cover `extract_answer` too, but it's tested here already.
+  - `ANSWER_TOOL_NAME` is the name to filter out of `tools_called` (spike gotcha 4).
+- **Concepts:**
+  - **System prompts as versioned artifacts.**
+    - What: the prompt is a file (`prompts/v0.md`), loaded by version, and its sha256 is recorded with every run.
+    - Why: a score means nothing unless you know exactly which prompt produced it; a one-word edit can move metrics.
+    - Where: `refundtrail.prompts.load_prompt` / `prompt_hash` (for `RunMeta.prompt_hash` in T-031).
+    - Gotcha: the hash covers bytes, so whitespace or a trailing newline changes it. That's intended: "the same prompt" means byte-identical.
+  - **`create_agent`.**
+    - What: LangChain v1's prebuilt tool-calling loop on LangGraph: model + tools + system prompt + `response_format` + checkpointer. The model calls tools until it stops; with `response_format` it should finish by calling an `Answer` "tool" (ToolStrategy on Ollama).
+    - Why: the same loop as the video, so our metrics are comparable.
+    - Where: `agent.build_agent`.
+    - Gotcha: ToolStrategy doesn't force the final call on Ollama. If the model answers in plain text, the loop just ends with `structured_response=None`, and nothing errors until you read it (here: the CLI crash).
+  - **Short-term memory: checkpointer + `thread_id`.**
+    - What: `InMemorySaver` stores each conversation's messages under its `thread_id`; each `invoke` with the same id continues that conversation.
+    - Why: multi-turn chats ("which order?" → "the first one") need the earlier turns.
+    - Where: `build_agent(checkpointer=...)`, and `cli._chat` (one uuid4 per conversation).
+    - Gotcha: reuse a `thread_id` across eval cases and they leak into each other. The response's `messages` is the whole thread, so per-turn tool calls must be sliced (`messages[seen:]`).
+  - **Prompt-only policy enforcement is fragile.**
+    - What: every rule lives only in the prompt; the tools check nothing.
+    - Why we do it in v0: it's the measurable "before" (D-027).
+    - Where: `prompts/v0.md` + `tools/v0.py`.
+    - Gotcha: it fails even with no attacker. On the second video case the agent read "30 days", saw a 07-25 order, and still refunded it ($63 instead of $45). The rule was in the prompt; nothing made the model apply it.

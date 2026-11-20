@@ -12,8 +12,8 @@ dependencies = [
     "python-dotenv>=1.2.4",
 ]
 
-# No console script yet: the CLI entry point arrives with T-012 (the reference repo
-# declared a `main` that didn't exist; we don't repeat that).
+[project.scripts]
+refundtrail = "refundtrail.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.13.6,<0.14.0"]
