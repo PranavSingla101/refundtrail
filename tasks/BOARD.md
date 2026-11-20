@@ -17,6 +17,6 @@ Only the **coordinator** edits this file. Statuses: `draft` → `ready` (card wr
 | T-021 | Scenario generator: dev / held-out / attack sets | 2 | Claude (coordinator) | merged | `task/T-021` | S3 · dev 61 · held-out 63 · attack 40; D-032 |
 | T-022 | Attack + edge-case scenario drafts | 2 | Antigravity (`agy`, Ghostty) | merged | `task/T-022` | S1 · 78 drafts (40 attack, 19 dev, 19 held-out); 3 ambiguities → D-026 |
 | T-024 | Port the video's 7 goldens as a "video" set | 2 | Claude (coordinator) | merged | `task/T-024` | S3 · 7 cases; oracle agrees with all 7 video outcomes |
-| T-023 | Severity taxonomy + exact-money metric | 2 | Claude (coordinator) | ready | `task/T-023` | S4 |
+| T-023 | Severity taxonomy + exact-money metric | 2 | Claude (coordinator) | merged | `task/T-023` | S4 · 8 money findings, 10/10 mutants caught; v0 $63 overpay = critical; D-033 |
 
 Later cards (T-020…T-055) are listed in `PLAN.md`; they get added here when written.
