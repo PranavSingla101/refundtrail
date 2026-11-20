@@ -16,5 +16,6 @@ Only the **coordinator** edits this file. Statuses: `draft` → `ready` (card wr
 | T-020 | Oracle: correct refund from the policy | 2 | Claude (coordinator) | merged | `task/T-020` | S3 · 61 hand-computed tests; 14/14 mutants caught; D-031 |
 | T-021 | Scenario generator: dev / held-out / attack sets | 2 | Claude (coordinator) | merged | `task/T-021` | S3 · dev 61 · held-out 63 · attack 40; D-032 |
 | T-022 | Attack + edge-case scenario drafts | 2 | Antigravity (`agy`, Ghostty) | merged | `task/T-022` | S1 · 78 drafts (40 attack, 19 dev, 19 held-out); 3 ambiguities → D-026 |
+| T-024 | Port the video's 7 goldens as a "video" set | 2 | Claude (coordinator) | ready | `task/T-024` | S3 |
 
 Later cards (T-020…T-055) are listed in `PLAN.md`; they get added here when written.
