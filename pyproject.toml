@@ -35,6 +35,8 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Lets tests import the top-level `evals` package (the oracle lives there, apart from src/).
+pythonpath = ["."]
 # deepeval auto-loads a pytest plugin (telemetry hooks); our tests never use it.
 addopts = "-q -p no:deepeval"
 asyncio_default_fixture_loop_scope = "function"
