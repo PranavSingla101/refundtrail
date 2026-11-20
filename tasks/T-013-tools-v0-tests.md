@@ -48,7 +48,7 @@ Call each tool through `.invoke({...})`, the way the agent does. Name each test 
 Done by the coordinator in this worktree (the worker session couldn't be launched; the user asked the coordinator to do it).
 - **What changed:** `tests/test_tools_v0.py` (new): 46 tests, all through `.invoke({...})`, grouped as history, date, calculator, ticket, schemas and robustness.
 - **Check results:**
-  - `make verify`: ruff check + format pass; pytest **128 passed** on this branch (82 + 46). Main also has T-012's 31 tests, so the merged total is 159.
+  - `make verify`: ruff check + format pass; pytest **128 passed** on this branch (82 + 46). After merging with T-012's tests, main has 152.
   - The new file runs in well under 1 s: `--durations=0` shows every test under 5 ms.
   - 7 `test_flaw_*` tests (4 required), each with a "v1 changes this" docstring: no window check, no restocking fee, no quantity logic, a repeated name summed twice, no "which order?" for user149, the ticket trusting any amount (0, 999,999.99, -5), and a ticket for an unknown user.
   - Coverage of T-011's Behaviour section: history shape / zero orders / unknown user / units already refunded; date pinned for any user and following `REFUNDTRAIL_TODAY`; calculator unit-price sum, unknown names skipped, unknown user status, never raises; ticket any amount, half-up display (12.345 → $12.35, 0.005 → $0.01, 2.675 → $2.68), NaN/inf; argument schemas and tool order.

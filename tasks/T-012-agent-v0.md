@@ -91,9 +91,9 @@ def main(argv: list[str] | None = None) -> int    # `refundtrail` console script
   - `src/refundtrail/agent.py`: `Answer`, `build_model(settings)`, `build_agent(version, model=, checkpointer=)`, plus `ANSWER_TOOL_NAME` and `extract_answer(response)` (see deviations).
   - `src/refundtrail/cli.py`: `refundtrail` chat loop (new `thread_id` per conversation, stops when `conversation` is False, `quit`/Ctrl-C/Ctrl-D exit cleanly), `--once`, `--tools` (show tool calls in chat), `-v` (tool logs at INFO), `--prompt`.
   - `pyproject.toml`: `[project.scripts] refundtrail = "refundtrail.cli:main"` (replaces the "no console script yet" comment). `Makefile`: `make chat` (`ARGS="--tools"` passes flags).
-  - `tests/test_agent_wiring.py`: 31 tests, no LLM (fake chat model with a no-op `bind_tools`).
+  - `tests/test_agent_wiring.py`: 24 tests, no LLM (fake chat model with a no-op `bind_tools`).
 - **Check results:**
-  - `make verify`: ruff check + format pass; pytest **113 passed** (82 + 31).
+  - `make verify`: ruff check + format pass; pytest **106 passed** (82 + 24).
   - `grep -rn "evals/drafts\|heldout\|attack" src/refundtrail/prompts/`: empty.
   - Manual runs, local `qwen3.6-35b-iq3`, 2026-11-20 (baseline, not tuned):
 
