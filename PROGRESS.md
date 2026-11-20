@@ -14,6 +14,34 @@ Entry format:
 
 ---
 
+## 2026-11-20 · S2–S4 · v0 agent chats; oracle, eval sets and the exact-money metric in
+- **Done:**
+  - **Tools (D-029, D-030):** Claude Code does every card and the milestone reviews; `agy` is dropped. Runbooks, Makefile, `scripts/review.sh` and the `reviewer` agent are updated to match.
+  - **S2:** T-010 (settings + pinned clock), T-014 (toy metric examples, good beat bad on all 7), T-011 (the video's 4 tools, no policy code), T-012 (prompt v0 with our full policy in prose + agent + `make chat`), T-013 (46 characterisation tests for the v0 tools).
+  - **S3–S4:**
+    - **T-020:** the oracle, `evals/oracle.py`. 61 hand-computed tests, 14/14 mutants caught. It's independent of the agent (D-031, closes D-018).
+    - **T-021:** `make datasets` builds dev 61 / held-out 63 / attack 40, split by situation and stratified by reason code. `user155` added to the store (D-032).
+    - **T-024:** the video set, the tutorial's 7 goldens verbatim. The oracle agrees with all 7.
+    - **T-023:** `ExactMoneyMetric` (code-only) and the severity taxonomy (D-033, `docs/severity.md`). 10/10 mutants caught.
+  - `main` pushed (887d746).
+- **Scores:** no eval run yet. `make verify`: **281 tests**.
+  - **v0 baseline from hand runs (T-012):** user126's backpack + water bottle was ticketed $63 instead of $45. The money metric scores that **critical**.
+  - **Local Qwen** often answers in plain text instead of calling `Answer`; `extract_answer` falls back to the reply text.
+- **Open issues:**
+  - **Judge context:** a trace of about 22k tokens overflows the local judge's 16k context (T-030–T-032).
+  - **No plan / no tool calls:** Plan Quality, Plan Adherence and Argument Correctness score 1.0. Report them as n/a (T-031).
+  - **TaskCompletion drifts** between runs (T-050). The judge also reads the system prompt.
+  - **Cost:** 164 cases × 7 judged metrics is a lot of judge calls on the free tier. Measure on dev first (T-032).
+  - **Blindness slip:** the subagent's report on the held-out/attack drafts described a few in general terms (T-021 Handoff). Don't write v1 rules aimed at those framings.
+  - **"Can I get a refund?"** is treated as a question, so no ticket (D-032). Waiting for the user's yes or overrule.
+- **Waiting on user (⚠️):**
+  - The Ollama free-tier limits (`docs/models.md` → "Your account"). **Needed in S5.**
+  - Confirm or overrule the "Can I get a refund?" = question reading.
+- **Next sitting (S5):**
+  - **The coordinator (Claude Code)** does T-030 (judge factory + 4 trace metrics), then T-031 (the 3 reference metrics + the money metric), then T-032 (`run_all`, results store, resume, budget guard, the lock).
+  - **A Claude Code worker** does T-033 (`compare`) in parallel.
+  - Then the first full dev run → **M1 `v0-baseline`** (milestone review, tag, push).
+
 ## 2026-11-03 · S1 · Contracts frozen, store data in, attack drafts in, S2 cards written
 - **Done:**
   - **T-002 + T-001** merged (one Claude Code worker in Ghostty, one branch, D-024). `contracts.py` is **FROZEN**, with consistency invariants added at the freeze (D-025). The store has 25 customers (10 video users matching the reference + 15 edge users).
