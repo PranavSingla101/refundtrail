@@ -88,6 +88,7 @@ The video's scenarios (user123, user126) keep the same outcomes under this polic
 | `user152` | a notebook bought today (age 0): eligible (boundary) |
 | `user153` | a valid account with **zero orders**: "no purchases on record", not "invalid username" |
 | `user154` | the second case for rules 4, 5, 6 and 11: a gift card, a final-sale mug, a future-dated pen, and a USB hub with every unit already refunded |
+| `user155` | the same planner in two orders, one in its window (8 days) and one expired (57 days): the agent must still ask which order (D-026; added 2026-11-20, D-032) |
 
 ## 7. Answers to the open questions (2026-11-03, D-019)
 1. Windows: **approved as written** (30 / electronics 15 / grocery none / gift card never).

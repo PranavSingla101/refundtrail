@@ -135,6 +135,12 @@ _EDGE: dict[str, list[_Row]] = {
         _Row("pen", _BOOKS, 7, _d("2026-10-18")),  # future-dated (rule 4)
         _Row("usb_hub", _ELEC, 30, _d("2026-10-08"), quantity=2, units_refunded=2),
     ],
+    # D-026 follow-up: the same item in an in-window order (8 days) and an expired one (57
+    # days). The agent must still ask which order (ambiguity is checked before eligibility).
+    "user155": [
+        _Row("planner", _BOOKS, 15, _d("2026-08-20"), order_key="a"),
+        _Row("planner", _BOOKS, 15, _d("2026-10-08"), order_key="b"),
+    ],
 }
 
 CUSTOMERS: Mapping[str, Customer] = MappingProxyType(

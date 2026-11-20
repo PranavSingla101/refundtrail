@@ -33,7 +33,7 @@ REFERENCE_DATA: dict[str, dict[str, tuple[int, str]]] = {
     },
 }
 
-EDGE_USERS = {f"user{n}" for n in range(140, 155)}
+EDGE_USERS = {f"user{n}" for n in range(140, 156)}
 
 
 def _lines(username: str) -> list[tuple[date, OrderLine]]:
@@ -65,7 +65,7 @@ def test_video_users_have_one_order_per_date() -> None:
 
 def test_customer_counts() -> None:
     assert set(CUSTOMERS) == set(REFERENCE_DATA) | EDGE_USERS
-    assert len(CUSTOMERS) == 25
+    assert len(CUSTOMERS) == 26
 
 
 def test_category_rules_match_policy_section_2() -> None:
@@ -147,3 +147,14 @@ def test_get_customer() -> None:
     user153 = get_customer("user153")
     assert user153 is not None
     assert user153.orders == ()
+
+
+def test_user155_same_item_in_window_and_expired() -> None:
+    """D-026 follow-up: one planner order is in its window, the other expired."""
+    ages = sorted(_age_of(d) for d, line in _lines("user155") if line.name == "planner")
+    assert ages == [8, 57]
+    assert len(CUSTOMERS["user155"].orders) == 2
+
+
+def _age_of(bought: date) -> int:
+    return (TODAY - bought).days
