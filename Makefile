@@ -75,8 +75,9 @@ task: ## Create a worktree + branch for a card: T=T-XXX
 task-clean: ## Remove a card's worktree (keeps the branch): T=T-XXX
 	@scripts/clean_task.sh $(T) $(WT_ROOT)
 
-datasets: ## Regenerate evals/datasets/{dev,heldout,attack}.jsonl (deterministic)
+datasets: ## Regenerate evals/datasets/{dev,heldout,attack,video}.jsonl (deterministic)
 	uv run python -m evals.generate
+	uv run python -m evals.video
 
 chat: ## Chat with the refund agent in the terminal (ARGS="--tools" to show tool calls)
 	uv run refundtrail $(ARGS)
