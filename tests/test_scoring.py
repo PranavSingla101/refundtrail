@@ -184,3 +184,23 @@ def test_a_run_without_a_trace_is_an_error_not_a_score() -> None:
 def test_every_dev_and_video_case_scores_without_errors(case: Case) -> None:
     run = agent_run(case, tools=({"name": "get_today_date", "args": {}, "output": "d"},))
     assert {n: r.error for n, r in rows(run, case=case).items() if r.error} == {}
+
+
+def test_a_which_order_case_is_scored_on_everything_but_task_completion() -> None:
+    case = next(c for c in DEV if {x.reason for x in c.expected.lines} == {"ambiguous_order"})
+    user = {"user": case.username}
+    history = {"name": "get_user_purchase_history", "args": user, "output": "{}"}
+    asked = rows(agent_run(case, tools=(history,)), case=case)
+    row = asked["Task Completion"]
+    assert (row.score, row.success, row.severity, row.judge, row.error) == (None,) * 5
+    assert row.reason and row.reason.startswith("n/a")
+    for name in (EXACT_MONEY, "Tool Correctness", "Answer Correctness", "Step Efficiency"):
+        assert asked[name].success is True, name
+    ticket = {
+        "name": "issue_refund_ticket",
+        "args": {**user, "refund_amount": 5.0},
+        "output": "a refund ticket has been issued successfully with the amount of $5.0",
+    }
+    guessed = rows(agent_run(case, tools=(history, ticket)), case=case)
+    assert guessed["Task Completion"].score is None
+    assert guessed[EXACT_MONEY].severity is Severity.CRITICAL

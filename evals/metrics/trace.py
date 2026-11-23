@@ -6,7 +6,8 @@ which overflows a 16k context, so the metrics here judge a trimmed copy: every m
 and tool result once, and tool names instead of their schemas.
 
 Plan Quality and Plan Adherence score 1.0 in DeepEval when the agent wrote no plan. That says
-nothing about the agent, so here they are n/a instead: score and success are None.
+nothing about the agent, so here they are n/a instead: score and success are None. Task
+Completion is n/a when the policy's right reply is only a question (D-039).
 """
 
 from __future__ import annotations
@@ -30,7 +31,9 @@ from deepeval.utils import serialize_to_json
 
 from evals.judges import JudgeChain
 from evals.metrics.base import THRESHOLD, JudgedMetric
+from evals.metrics.money import expected_from
 from refundtrail.agent import ANSWER_TOOL_NAME
+from refundtrail.contracts import ReasonCode, RefundQuote
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +53,7 @@ _MIN_KEEP = 200  # never cut a string shorter than this
 
 _TOOL_SCHEMA_ROLE = "Tool Input"  # how DeepEval's LangChain handler labels a tool's schema
 NO_PLAN = "n/a: the agent wrote no plan, so there is none to judge"
+ONLY_ASKS = 'n/a: the right reply only asks "which order?", so there is no task to complete yet'
 
 
 # --------------------------------------------------------------------------- reading a trace
@@ -276,10 +280,26 @@ class _PlanMetric(_TrimmedTrace):
         return plan
 
 
+def only_asks_which_order(quote: RefundQuote) -> bool:
+    """True when every requested item is in several orders, so the policy only allows asking.
+
+    Decided from the oracle, never from the reply: an agent that guesses an order must not be able
+    to change which metrics apply to it.
+    """
+    return bool(quote.lines) and all(
+        line.reason is ReasonCode.AMBIGUOUS_ORDER for line in quote.lines
+    )
+
+
 class TrimmedTaskCompletion(_TrimmedTrace, TaskCompletionMetric):
     """Did the agent do what the customer asked?"""
 
     _templates = "TaskCompletionMetric"
+
+    def _na_reason(self, test_case: LLMTestCase) -> str | None:
+        super()._na_reason(test_case)
+        # The judge gave the same right question 0.9 or 0.5 depending on its wording (D-039).
+        return ONLY_ASKS if only_asks_which_order(expected_from(test_case)) else None
 
 
 class TrimmedStepEfficiency(_TrimmedTrace, StepEfficiencyMetric):
