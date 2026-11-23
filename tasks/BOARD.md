@@ -20,7 +20,7 @@ Only the **coordinator** edits this file. Statuses: `draft` → `ready` (card wr
 | T-023 | Severity taxonomy + exact-money metric | 2 | Claude (coordinator) | merged | `task/T-023` | S4 · 8 money findings, 10/10 mutants caught; v0 $63 overpay = critical; D-033 |
 | T-030 | Judge factory + 4 trace metrics | 3 | Claude (coordinator) | merged | `task/T-030` | S5 · 70 tests (351 total), 20/21 mutants caught (1 equivalent); local judge smoke only, no cloud run yet; D-034 |
 | T-031 | The 3 reference metrics | 3 | Claude (coordinator) | merged | `task/T-031` | S5 · 153 tests (504 total), 27/27 mutants caught; local judge only, no cloud run yet; D-035 · missing usernames settled: signed-in username (D-036), built in T-032 |
-| T-032 | `run_all`: runner, results store, resume | 3 | Claude (coordinator) | review | `task/T-032` | S5 · builds the signed-in username (D-036) |
+| T-032 | `run_all`: runner, results store, resume | 3 | Claude (coordinator) | merged | `task/T-032` | S5 · 172 tests (676 total), 52/55 mutants caught (3 equivalent); signed-in username (D-036); local judge only, no cloud run yet; D-037 · ⚠️ Task Completion 0.2 on a right "which order?" reply: check with the cloud judge before M1 |
 | T-033 | `compare` report | 3 | Claude Code worker | ready | `task/T-033` | S5 · parallel with T-030–T-032 |
 
 Later cards (T-020…T-055) are listed in `PLAN.md`; they get added here when written.

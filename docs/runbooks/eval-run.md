@@ -15,7 +15,7 @@
    - repeats: `make eval-repeat SET=heldout N=3`
 4. **If it stops on quota or 429:**
    - the runner has saved its progress, so resume later with `make eval-resume RUN=<run_id>`
-   - or let it finish on the fallback judge (always labelled in the results)
+   - a cloud run may fall back from 120b to 20b (labelled in the results), but never to local Qwen (D-037)
 5. **Results:** `evals/results/<run_id>/`, containing:
    - `meta.json`: git SHA, prompt hash, model digests, versions, date, judge(s), tokens, duration
    - `scores.json`, `traces.jsonl`, `summary.md`

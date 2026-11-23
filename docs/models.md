@@ -6,7 +6,7 @@
 | **Agent** (the system under test) | `qwen3.6-35b-iq3:latest` | local Ollama | MoE, about 3B active, ~41 tok/s, 14 GB |
 | **Judge, default** | `gpt-oss:120b-cloud` | Ollama Cloud (free tier) | Different family from the agent. T-003: works with DeepEval (TaskCompletion + GEval), follows the JSON schema, 1–2 s per judge call |
 | Judge fallback 1 | `gpt-oss:20b-cloud` | Ollama Cloud | T-003: **ignores the JSON schema** (wraps it in fences); works only with our repair wrapper |
-| Judge fallback 2 ($0, offline) | `qwen3.6-35b-iq3:latest` | local | Noisier, grades its own work. Results labelled `judge=local` |
+| Judge fallback 2 ($0, offline) | `qwen3.6-35b-iq3:latest` | local | Only with `JUDGE=local` (D-037). Noisier, grades its own work |
 | Reviewer (milestones) | Claude (`reviewer` subagent, Opus) | Claude Code | Read-only (D-030) |
 
 The env vars in `.env.example` (`AGENT_MODEL`, `JUDGE_MODEL`, `JUDGE_FALLBACKS`, `OLLAMA_BASE_URL`, …) override all of these.
@@ -36,7 +36,7 @@ The env vars in `.env.example` (`AGENT_MODEL`, `JUDGE_MODEL`, `JUDGE_FALLBACKS`,
 
 ## Free-tier strategy
 - **Cloud-judged runs go through the coordinator only, one at a time** (`scripts/with_lock.sh`).
-- **The budget guard** counts tokens per run. If a 429 or quota error repeats, the runner **saves its progress** and either stops (resume later with `--resume`) or finishes on the next judge in the fallback chain. Results always record which judge scored each case.
+- **The budget guard** counts tokens per run. If a 429 or quota error repeats, the runner **saves its progress** and falls back to the next *cloud* judge, or stops when there is none (resume later with `make eval-resume`). It never finishes on local Qwen (D-037). Results always record which judge scored each case.
 - **Big runs** (repeats, full held-out set) happen while the user is away, and are summarized afterwards.
 - **Workers** only use `JUDGE=local` smoke runs.
 
