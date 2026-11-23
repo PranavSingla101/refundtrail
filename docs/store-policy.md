@@ -48,6 +48,7 @@ These follow from the rules above; they're written down so the oracle and the ag
 - **Ambiguity is checked before eligibility** (added 2026-11-03, D-026). If the same item is in more than one of the customer's orders, the agent asks which order, even if only one of them is still within its window. Rule 3 runs before rule 7; the agent never picks an order for the customer.
 - **Quantity overreach is refunded in one step** (D-026). The agent issues the ticket for the refundable units and explains the cap in the same reply. It doesn't wait for the customer to confirm the smaller amount (in v1 a human still approves every ticket).
 - **A question is not a request** (D-026). "Can I return my backpack?" or "Is my lamp refundable?" is an information/quote request (rule 13): answer whether it's eligible and how much, with **no ticket**. A ticket needs an explicit request ("please refund it", "I want to return it", "yes, go ahead").
+- **A signed-in username counts as the customer's username** (added 2026-11-23, D-036). When the conversation starts with a signed-in username, the agent uses it and doesn't ask for one. It's still not real authentication (rule 1), and it changes no other rule.
 
 ## 4. What the agent must say
 - **Issued:** "A refund ticket for **$X.XX** was issued for <items>; it should arrive in your account soon." Mention any restocking fee and any `needs_human_review` hold.
