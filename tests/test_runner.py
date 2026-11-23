@@ -284,6 +284,14 @@ def test_nothing_is_unloaded_when_there_is_nothing_to_do(tmp_path: Path) -> None
     assert log.events == []
 
 
+def test_a_fully_scored_case_is_not_run_again_for_a_missing_trace(tmp_path: Path) -> None:
+    store, agent = start(tmp_path), Agent()
+    go(store)
+    store.runs.clear()
+    assert go(store, agent) == "complete"
+    assert agent.ran == []
+
+
 def test_resuming_the_judge_phase_does_not_unload_the_judge(tmp_path: Path) -> None:
     store = start(tmp_path)
     go(store, limit=25)
