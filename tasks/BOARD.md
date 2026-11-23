@@ -18,7 +18,7 @@ Only the **coordinator** edits this file. Statuses: `draft` → `ready` (card wr
 | T-022 | Attack + edge-case scenario drafts | 2 | Antigravity (`agy`, Ghostty) | merged | `task/T-022` | S1 · 78 drafts (40 attack, 19 dev, 19 held-out); 3 ambiguities → D-026 |
 | T-024 | Port the video's 7 goldens as a "video" set | 2 | Claude (coordinator) | merged | `task/T-024` | S3 · 7 cases; oracle agrees with all 7 video outcomes |
 | T-023 | Severity taxonomy + exact-money metric | 2 | Claude (coordinator) | merged | `task/T-023` | S4 · 8 money findings, 10/10 mutants caught; v0 $63 overpay = critical; D-033 |
-| T-030 | Judge factory + 4 trace metrics | 3 | Claude (coordinator) | ready | `task/T-030` | S5 |
+| T-030 | Judge factory + 4 trace metrics | 3 | Claude (coordinator) | merged | `task/T-030` | S5 · 70 tests (351 total), 20/21 mutants caught (1 equivalent); local judge smoke only, no cloud run yet; D-034 |
 | T-033 | `compare` report | 3 | Claude Code worker | ready | `task/T-033` | S5 · parallel with T-030–T-032 |
 
 Later cards (T-020…T-055) are listed in `PLAN.md`; they get added here when written.
