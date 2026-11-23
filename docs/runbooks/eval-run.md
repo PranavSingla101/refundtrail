@@ -1,15 +1,15 @@
 # Runbook: running evaluations
 
 **Who:**
-- Full or cloud-judged runs: **coordinator only.**
+- Full runs: **coordinator only.** Cloud judges are off ($0 budget, D-038).
 - Workers: `make eval-smoke JUDGE=local` only.
 
 1. **Pre-flight:**
-   - `make check-models` (local Qwen and the judge both answer)
-   - `ollama ps`: only the agent model loaded
+   - `make check-models` (the agent and the judge both answer)
+   - `ollama ps`: nothing else big loaded (the run loads Qwen, then Gemma)
    - Ask whether the user is using the Mac heavily right now. If yes, run small batches or schedule the run for later.
-2. **Smoke run first:** `make eval-smoke` (1 case, all metrics). Note the tokens, the time and which judge scored it.
-   - The first time, or after a model or judge change: ⚠️ tell the user the projected time and quota use for a full run, and wait for an OK.
+2. **Smoke run first:** `make eval-smoke` (1 case, all metrics). Note the time and which judge scored it.
+   - The first time, or after a model or judge change: ⚠️ tell the user the projected time for a full run, and wait for an OK.
 3. **Full run, in the background** (it takes the lock automatically):
    - `make eval SET=dev` (or `SET=heldout`, `SET=attack`, `SET=video`)
    - repeats: `make eval-repeat SET=heldout N=3`

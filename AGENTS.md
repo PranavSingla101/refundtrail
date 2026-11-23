@@ -28,7 +28,7 @@ Every AI tool working in this repo (Claude Code, Antigravity, OpenCode, anything
 
 ## Roles
 
-- **Coordinator** (one long-lived Claude Code session): writes and assigns cards, owns `src/refundtrail/contracts.py`, merges task branches, runs cloud-judged evals, and updates `BOARD.md`, `PROGRESS.md`, `DECISIONS.md` and the private `learn-concepts.md`.
+- **Coordinator** (one long-lived Claude Code session): writes and assigns cards, owns `src/refundtrail/contracts.py`, merges task branches, runs full evals, and updates `BOARD.md`, `PROGRESS.md`, `DECISIONS.md` and the private `learn-concepts.md`.
 - **Worker** (any tool, one card per session): does exactly one card in its own git worktree, then hands back. Start with `docs/runbooks/worker-start.md`.
 
 ## Worker protocol (summary)
@@ -78,8 +78,8 @@ Always run Python through `make` or `uv run`, never bare `python`.
 - Never loosen a metric or threshold without a dated entry in `DECISIONS.md`.
 - Report real numbers, failures included.
 
-**Shared resources** (one Mac, one free cloud quota)
-- Workers run only `make eval-smoke JUDGE=local`, never full or cloud-judged runs.
+**Shared resources** (one Mac, $0 budget)
+- Workers run only `make eval-smoke JUDGE=local`, never full runs. Cloud models cost money and are refused while `EVAL_BUDGET_USD` is 0 (D-038); don't raise it without the user's OK.
 - Eval runs take a lock (`scripts/with_lock.sh`), so only one runs at a time across all worktrees.
 - Don't load extra large local models while an eval runs (check `ollama ps`).
 - Long runs (over 2 min) go in the background, at low concurrency, because the user needs the Mac usable.

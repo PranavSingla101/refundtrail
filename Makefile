@@ -29,7 +29,7 @@ setup: ## Install deps with uv and enable git hooks
 	uv sync
 	@if git rev-parse --git-dir >/dev/null 2>&1; then git config core.hooksPath .githooks && echo "✓ git hooks enabled (.githooks)"; fi
 
-check-models: ## Check Ollama, the local agent model and the cloud judge
+check-models: ## Check Ollama, the local agent model and the judge
 	@scripts/check_models.sh
 
 lint: ## ruff lint + format check

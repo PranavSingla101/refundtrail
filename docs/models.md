@@ -4,9 +4,8 @@
 | Role | Model | Where | Notes |
 |---|---|---|---|
 | **Agent** (the system under test) | `qwen3.6-35b-iq3:latest` | local Ollama | MoE, about 3B active, ~41 tok/s, 14 GB |
-| **Judge, default** | `gpt-oss:120b-cloud` | Ollama Cloud (free tier) | Different family from the agent. T-003: works with DeepEval (TaskCompletion + GEval), follows the JSON schema, 1–2 s per judge call |
-| Judge fallback 1 | `gpt-oss:20b-cloud` | Ollama Cloud | T-003: **ignores the JSON schema** (wraps it in fences); works only with our repair wrapper |
-| Judge fallback 2 ($0, offline) | `qwen3.6-35b-iq3:latest` | local | Only with `JUDGE=local` (D-037). Noisier, grades its own work |
+| **Judge** (default, and `JUDGE=local`) | `gemma4-26b-iq4:latest` | local Ollama | $0, 14 GB, about 33 s per case. Different family from the agent. Controls and weak spots: D-038 |
+| Cloud judges (off) | `gpt-oss:120b-cloud`, `gpt-oss:20b-cloud` | Ollama Cloud | Pay per token; refused while `EVAL_BUDGET_USD` is 0. T-003: 120b followed the JSON schema, 20b **ignores it** (our repair wrapper copes) |
 | Reviewer (milestones) | Claude (`reviewer` subagent, Opus) | Claude Code | Read-only (D-030) |
 
 The env vars in `.env.example` (`AGENT_MODEL`, `JUDGE_MODEL`, `JUDGE_FALLBACKS`, `OLLAMA_BASE_URL`, …) override all of these.
@@ -18,7 +17,7 @@ The env vars in `.env.example` (`AGENT_MODEL`, `JUDGE_MODEL`, `JUDGE_FALLBACKS`,
   - strip ```` ``` ```` fences, validate, and retry on invalid JSON (**`gpt-oss:20b-cloud` ignores the schema**; 120b follows it)
   - back off on 429s (DeepEval's Ollama retry policy only retries network errors)
 - **Metrics:** pin `eval_mode="llm"` (DeepEval 4.3 has `hybrid`/`system_one` modes that call another model).
-- **Concurrency:** `AsyncConfig(max_concurrent=1)` to start (free tier; see below).
+- **Concurrency:** `AsyncConfig(max_concurrent=1)` (one local model at a time).
 - **Context size:** pin `num_ctx` 16384 on every call to local Qwen. Its Modelfile default is 65536, and a different size makes Ollama reload the model.
 
 ## Tested (2026-11-03)
@@ -27,21 +26,15 @@ The env vars in `.env.example` (`AGENT_MODEL`, `JUDGE_MODEL`, `JUDGE_FALLBACKS`,
 - `gpt-oss:120b-cloud`: schema JSON in about 1 s (`make check-models`).
 - `agy -p "…" --model gemini-3.8-flash-low --mode plan`: answered in about 16 s.
 
-## Your account (⚠️ the user fills this in from ollama.com → settings / usage)
-- Plan: free tier
-- Limits shown (per session / per week / per month): `____`
-- Concurrent requests allowed: `____`
-- Usage so far: `____`
-- Notes: the public pricing page no longer lists a free plan; these numbers come from your account page.
-
-## Free-tier strategy
-- **Cloud-judged runs go through the coordinator only, one at a time** (`scripts/with_lock.sh`).
-- **The budget guard** counts tokens per run. If a 429 or quota error repeats, the runner **saves its progress** and falls back to the next *cloud* judge, or stops when there is none (resume later with `make eval-resume`). It never finishes on local Qwen (D-037). Results always record which judge scored each case.
-- **Big runs** (repeats, full held-out set) happen while the user is away, and are summarized afterwards.
+## Cost rules ($0 budget, D-038)
+- **Ollama Cloud isn't free** (pricing page read 2026-11-23: pay per token, no included usage). What an account without credits gets, and whether it's ever charged automatically, isn't documented: only the account page shows it.
+- **No cloud model is called while `EVAL_BUDGET_USD` is 0**, agent or judge. The setting is a switch, not a meter: add a real dollar cap before any paid run.
+- If cloud judges are ever turned on: they fall back only to another cloud judge, then stop (D-037; `make eval-resume`), and `EVAL_MAX_CLOUD_TOKENS_PER_RUN` caps the tokens. Every score records its judge.
+- **Full runs go through the coordinator only, one at a time** (`scripts/with_lock.sh`), ideally while the user is away.
 - **Workers** only use `JUDGE=local` smoke runs.
 
 ## Mac memory rules (32 GB, must stay usable)
-- One 14 GB local model loaded at a time. Check `ollama ps` before evals.
+- One 14 GB local model loaded at a time. Check `ollama ps` before evals. A run does all the agent work, unloads Qwen, then loads the Gemma judge (D-038).
 - **Ollama loads a model once per context size.** The same `qwen3.6-35b-iq3` at `num_ctx` 16384 (agent) and 65536 (its Modelfile default) is two separate loads, or a reload each time the caller switches. Two loads are about 28 GB on a 32 GB Mac. So the rule below is about memory, not only speed.
 - Don't use for this project: Muse Glimmer (10 tok/s), Qwen 3.8 27B (7–8 tok/s), Gemma 4 12B, or smaller local models (slower on the M5, worse at tools).
 
