@@ -29,6 +29,7 @@ from deepeval.test_case import LLMTestCase
 from deepeval.utils import serialize_to_json
 
 from evals.judges import JudgeChain
+from evals.metrics.base import THRESHOLD, JudgedMetric
 from refundtrail.agent import ANSWER_TOOL_NAME
 
 logger = logging.getLogger(__name__)
@@ -41,7 +42,6 @@ TRACE_METRICS: tuple[str, ...] = (
     "Plan Quality",
     "Plan Adherence",
 )
-THRESHOLD = 0.8  # the tutorial's bar for a metric to count as passed
 
 # 16k context minus about 2k for the metric's own prompt and 2k for the reply, at 3 characters
 # per token (JSON is denser than prose).
@@ -241,63 +241,39 @@ def trim_trace(trace: Trace, max_chars: int = MAX_TRACE_CHARS) -> dict[str, Any]
 # --------------------------------------------------------------------------- metrics
 
 
-class _TrimmedTrace(BaseMetric):
-    """Mixin: judge the trimmed trace, always synchronously."""
+class _TrimmedTrace(JudgedMetric):
+    """Mixin: judge the trimmed trace."""
 
-    not_applicable = False
-    _templates: str  # the DeepEval class whose prompts to use: it looks them up by class name
-
-    def _get_prompt(self, method: Any, *, template_class: str | None = None, **kw: Any) -> str:
-        return super()._get_prompt(method, template_class=template_class or self._templates, **kw)
-
-    def measure(self, test_case: LLMTestCase, *args: Any, **kwargs: Any) -> float | None:
+    def _judge(self, test_case: LLMTestCase, *args: Any, **kwargs: Any) -> float | None:
         raw = test_case._trace_dict
-        if raw is None:
-            raise ValueError(f"{self.__name__} needs a trace: run the agent with CallbackHandler")
-        self.not_applicable = self._is_na(raw)
-        if self.not_applicable:
-            return self._set_na()
         test_case._trace_dict = trim_trace(raw)
         try:
-            return self._judge(test_case, *args, **kwargs)
+            return super()._judge(test_case, *args, **kwargs)
         finally:
             test_case._trace_dict = raw
 
-    async def a_measure(self, test_case: LLMTestCase, *args: Any, **kwargs: Any) -> float | None:
-        return self.measure(test_case, *args, **kwargs)
-
-    def _judge(self, test_case: LLMTestCase, *args: Any, **kwargs: Any) -> float | None:
-        return super().measure(test_case, *args, **kwargs)
-
-    def _is_na(self, raw: Trace) -> bool:
-        return False
-
-    def _set_na(self) -> None:
-        self.not_applicable = True
-        self.score = None
-        self.success = None
-        self.error = None
-        self.reason = NO_PLAN
+    def _na_reason(self, test_case: LLMTestCase) -> str | None:
+        if test_case._trace_dict is None:
+            raise ValueError(f"{self.__name__} needs a trace: run the agent with CallbackHandler")
+        return None
 
 
 class _PlanMetric(_TrimmedTrace):
     """Mixin for the plan metrics: no plan in the trace means n/a, not 1.0."""
 
-    def _is_na(self, raw: Trace) -> bool:
-        return not has_plan(raw)
+    def _na_reason(self, test_case: LLMTestCase) -> str | None:
+        super()._na_reason(test_case)
+        return None if has_plan(test_case._trace_dict) else NO_PLAN
 
     def _judge(self, test_case: LLMTestCase, *args: Any, **kwargs: Any) -> float | None:
         self._plan_found = False
         score = super()._judge(test_case, *args, **kwargs)
-        return score if self._plan_found else self._set_na()
+        return score if self._plan_found else self._set_na(NO_PLAN)
 
     def _extract_plan_from_trace(self, test_case: LLMTestCase) -> Any:
         plan = super()._extract_plan_from_trace(test_case)
         self._plan_found = bool(plan.plan)
         return plan
-
-    def is_successful(self) -> bool | None:
-        return None if self.not_applicable else super().is_successful()
 
 
 class TrimmedTaskCompletion(_TrimmedTrace, TaskCompletionMetric):

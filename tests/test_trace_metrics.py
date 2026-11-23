@@ -17,11 +17,11 @@ from deepeval.metrics import (
 from deepeval.test_case import LLMTestCase
 from pydantic import BaseModel
 
-from evals.judges import JudgeChain, JudgeModel
+from evals.judges import BadJudgeOutput, JudgeChain, JudgeModel
+from evals.metrics.base import THRESHOLD
 from evals.metrics.trace import (
     MAX_TRACE_CHARS,
     NO_PLAN,
-    THRESHOLD,
     TRACE_METRICS,
     has_plan,
     size,
@@ -357,3 +357,10 @@ def test_async_measure_gives_the_same_result() -> None:
     for m in trace_metrics(JudgeChain([scripted(plan=["x"])])):
         asyncio.run(m.a_measure(case(refund_trace("1. look up")), _show_indicator=False))
         assert m.score == 0.9
+
+
+@pytest.mark.parametrize("score", [8, 1.01, -0.1])
+def test_a_score_on_the_wrong_scale_is_an_error(score: float) -> None:
+    for m in trace_metrics(JudgeChain([scripted(plan=["x"], score=score)])):
+        with pytest.raises(BadJudgeOutput, match="outside"):
+            m.measure(case(refund_trace("1. look up")), _show_indicator=False)
