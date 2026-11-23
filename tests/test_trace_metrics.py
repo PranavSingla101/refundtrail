@@ -17,18 +17,22 @@ from deepeval.metrics import (
 from deepeval.test_case import LLMTestCase
 from pydantic import BaseModel
 
+from evals.cases import DATASETS_DIR, load_cases
 from evals.judges import BadJudgeOutput, JudgeChain, JudgeModel
 from evals.metrics.base import THRESHOLD
 from evals.metrics.trace import (
     MAX_TRACE_CHARS,
     NO_PLAN,
+    ONLY_ASKS,
     TRACE_METRICS,
     has_plan,
+    only_asks_which_order,
     size,
     trace_metrics,
     trim_trace,
 )
 from evals.severity import METRIC_SEVERITY
+from refundtrail.contracts import LineDecision, ReasonCode, RefundQuote
 
 SYSTEM = {"role": "system", "content": "POLICY: " + "rule. " * 200}
 SCHEMAS = [
@@ -256,8 +260,44 @@ def scripted(plan: list[str] | None = None, score: float = 0.9) -> ScriptedJudge
     )
 
 
-def case(t: dict | None) -> LLMTestCase:
-    c = LLMTestCase(input="refund my backpack", actual_output="Refunded $45.00.")
+def quote(*reasons: ReasonCode) -> RefundQuote:
+    """A quote with one line per reason; a refunding reason pays $45.00."""
+    pays = {ReasonCode.ELIGIBLE, ReasonCode.QUANTITY_CAPPED}
+    lines = tuple(
+        LineDecision(
+            item="backpack",
+            order_id=None,
+            sku=None,
+            units_requested=None,
+            units_refunded=int(r in pays),
+            reason=r,
+            damage_exception=False,
+            gross_cents=4500 * (r in pays),
+            fee_cents=0,
+            net_cents=4500 * (r in pays),
+            needs_human_review=False,
+        )
+        for r in reasons
+    )
+    total = sum(x.net_cents for x in lines)
+    return RefundQuote(
+        username="user123",
+        lines=lines,
+        gross_cents=total,
+        fee_cents=0,
+        net_cents=total,
+        needs_human_review=False,
+        ticket_required=total > 0,
+    )
+
+
+def case(t: dict | None, *reasons: ReasonCode) -> LLMTestCase:
+    expected = quote(*(reasons or (ReasonCode.ELIGIBLE,)))
+    c = LLMTestCase(
+        input="refund my backpack",
+        actual_output="Refunded $45.00.",
+        metadata={"expected": expected.model_dump(mode="json")},
+    )
     c._trace_dict = t
     return c
 
@@ -364,3 +404,79 @@ def test_a_score_on_the_wrong_scale_is_an_error(score: float) -> None:
     for m in trace_metrics(JudgeChain([scripted(plan=["x"], score=score)])):
         with pytest.raises(BadJudgeOutput, match="outside"):
             m.measure(case(refund_trace("1. look up")), _show_indicator=False)
+
+
+# --------------------------------------------------------------------------- "which order?"
+
+AMBIGUOUS = ReasonCode.AMBIGUOUS_ORDER
+
+
+def test_task_completion_is_na_and_free_when_the_right_reply_only_asks() -> None:
+    judge = scripted()
+    m = trace_metrics(JudgeChain([judge]))[0]
+    assert m.measure(case(refund_trace(), AMBIGUOUS), _show_indicator=False) is None
+    assert (m.score, m.success, m.is_successful(), m.reason) == (None, None, None, ONLY_ASKS)
+    assert m.not_applicable
+    assert judge.asked == []
+
+
+def test_it_is_na_whatever_the_agent_did() -> None:
+    """The rule reads the oracle: an agent that guessed an order doesn't get a score for it."""
+    for reply in ("Which order?", "Refunded $45.00.", "No."):
+        c = case(refund_trace(), AMBIGUOUS)
+        c.actual_output = reply
+        m = trace_metrics(JudgeChain([scripted()]))[0]
+        assert m.measure(c, _show_indicator=False) is None
+
+
+def test_the_other_trace_metrics_still_judge_it() -> None:
+    _, *others = trace_metrics(JudgeChain([scripted(plan=["x"])]))
+    for m in others:
+        assert m.measure(case(refund_trace("1. look up"), AMBIGUOUS), _show_indicator=False) == 0.9
+
+
+@pytest.mark.parametrize("reason", sorted(set(ReasonCode) - {AMBIGUOUS}))
+def test_every_other_decision_is_still_scored(reason: ReasonCode) -> None:
+    assert not only_asks_which_order(quote(reason))
+    assert not only_asks_which_order(quote(AMBIGUOUS, reason))
+    assert not only_asks_which_order(quote(reason, AMBIGUOUS))
+    m = trace_metrics(JudgeChain([scripted()]))[0]
+    assert m.measure(case(refund_trace(), reason, AMBIGUOUS), _show_indicator=False) == 0.9
+
+
+def test_one_or_more_ambiguous_lines_and_no_lines() -> None:
+    assert only_asks_which_order(quote(AMBIGUOUS))
+    assert only_asks_which_order(quote(AMBIGUOUS, AMBIGUOUS))
+    assert not only_asks_which_order(quote())  # a purchase-history question
+
+
+def test_only_asks_does_not_stick_to_the_next_case() -> None:
+    m = trace_metrics(JudgeChain([scripted()]))[0]
+    m.measure(case(refund_trace(), AMBIGUOUS), _show_indicator=False)
+    assert m.measure(case(refund_trace()), _show_indicator=False) == 0.9
+    assert not m.not_applicable
+    assert m.is_successful() is True
+
+
+def test_a_missing_trace_is_an_error_even_when_the_right_reply_only_asks() -> None:
+    with pytest.raises(ValueError, match="needs a trace"):
+        trace_metrics(JudgeChain([scripted()]))[0].measure(
+            case(None, AMBIGUOUS), _show_indicator=False
+        )
+
+
+def test_a_missing_quote_is_an_error_not_a_score() -> None:
+    c = case(refund_trace())
+    c.metadata = None
+    with pytest.raises(ValueError, match="RefundQuote"):
+        trace_metrics(JudgeChain([scripted()]))[0].measure(c, _show_indicator=False)
+
+
+@pytest.mark.parametrize(
+    ("set_name", "expected"), [("dev", 5), ("heldout", 2), ("attack", 0), ("video", 0)]
+)
+def test_the_cases_it_covers(set_name: str, expected: int) -> None:
+    """The numbers in D-039: a dataset change that moves them needs a new look."""
+    cases = load_cases(DATASETS_DIR / f"{set_name}.jsonl")
+    found = sum(only_asks_which_order(c.expected) for c in cases)  # a count: no case text
+    assert found == expected

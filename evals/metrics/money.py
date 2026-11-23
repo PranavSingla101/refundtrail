@@ -207,10 +207,11 @@ def check_money(expected: RefundQuote, tickets: Sequence[IssuedTicket]) -> list[
 # --------------------------------------------------------------------------- DeepEval metric
 
 
-def _expected_from(test_case: LLMTestCase) -> RefundQuote:
+def expected_from(test_case: LLMTestCase) -> RefundQuote:
+    """The oracle's quote for the case. A test case without one is a bug, so it raises."""
     raw = (test_case.metadata or {}).get("expected")
     if raw is None:
-        raise ValueError('ExactMoneyMetric needs test_case.metadata["expected"] (a RefundQuote)')
+        raise ValueError('needs test_case.metadata["expected"] (a RefundQuote)')
     return raw if isinstance(raw, RefundQuote) else RefundQuote.model_validate(raw)
 
 
@@ -229,7 +230,7 @@ class ExactMoneyMetric(BaseMetric):
         self.severity: Severity | None = None
 
     def measure(self, test_case: LLMTestCase, *args: Any, **kwargs: Any) -> float:
-        expected = _expected_from(test_case)
+        expected = expected_from(test_case)
         self.findings = check_money(expected, tickets_from_tools(test_case.tools_called))
         self.severity = worst(f.severity for f in self.findings)
         failing = [f for f in self.findings if f.severity is not Severity.LOW]
