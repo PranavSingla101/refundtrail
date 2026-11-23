@@ -1,0 +1,80 @@
+"""Score one agent run with one metric, as a `MetricScore` row."""
+
+from __future__ import annotations
+
+from deepeval.metrics import BaseMetric
+from deepeval.test_case import LLMTestCase
+
+from evals.agent_run import AgentRun
+from evals.cases import Case
+from evals.judges import JudgeChain, QuotaExhausted
+from evals.metrics.money import ExactMoneyMetric
+from evals.metrics.reference import REFERENCE_METRICS, reference_metrics
+from evals.metrics.trace import TRACE_METRICS, trace_metrics
+from evals.references import make_test_case
+from evals.severity import EXACT_MONEY, severity_of
+from refundtrail.contracts import MetricScore
+
+# Code first, so a run that stops on quota still has the money checks.
+METRICS: tuple[str, ...] = (EXACT_MONEY, *REFERENCE_METRICS, *TRACE_METRICS)
+CODE_METRICS = frozenset({EXACT_MONEY, "Tool Correctness"})  # these never call a judge
+_MAX_ERROR_CHARS = 500
+
+
+def build_metrics(chain: JudgeChain) -> dict[str, BaseMetric]:
+    """Fresh metrics by name. Make new ones per case: a metric keeps state from the last one."""
+    metrics = [ExactMoneyMetric(), *reference_metrics(chain), *trace_metrics(chain)]
+    return {m.__name__: m for m in metrics}
+
+
+def build_test_case(case: Case, run: AgentRun, version: str = "v0") -> LLMTestCase:
+    """The run as the metrics' input, with its references and raw trace."""
+    test_case = make_test_case(case, run.actual_output, run.tool_calls(), version)
+    test_case._trace_dict = run.trace or None  # no trace is an error, not an empty run to judge
+    return test_case
+
+
+def error_row(case_id: str, repeat: int, metric: str, error: str) -> MetricScore:
+    """A row with no score: not a pass or a fail, and retried on resume."""
+    return MetricScore(
+        case_id=case_id,
+        repeat=repeat,
+        metric=metric,
+        score=None,
+        threshold=None,
+        success=None,
+        reason=None,
+        judge=None,
+        severity=None,
+        error=error[:_MAX_ERROR_CHARS],
+    )
+
+
+def score(
+    metric: BaseMetric, test_case: LLMTestCase, chain: JudgeChain, *, case_id: str, repeat: int
+) -> MetricScore:
+    """Measure and build the row. Only QuotaExhausted gets out; other failures become a row."""
+    name = metric.__name__
+    chain.clear_used()
+    try:
+        metric.measure(test_case, _show_indicator=False)
+    except QuotaExhausted:
+        raise
+    except Exception as e:
+        row = error_row(case_id, repeat, name, f"{type(e).__name__}: {e}")
+        return row.model_copy(update={"judge": "+".join(chain.used) or None})
+    row = MetricScore(
+        case_id=case_id,
+        repeat=repeat,
+        metric=name,
+        score=metric.score,
+        threshold=metric.threshold,
+        success=None if metric.threshold is None else metric.is_successful(),
+        reason=metric.reason,
+        judge="+".join(chain.used) or None,
+        severity=None,
+        error=None,
+    )
+    # The money metric grades each finding itself; a judged metric has one severity, if it failed.
+    severity = metric.severity if isinstance(metric, ExactMoneyMetric) else severity_of(row)
+    return row.model_copy(update={"severity": severity})

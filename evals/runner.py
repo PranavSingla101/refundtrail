@@ -1,0 +1,238 @@
+"""The run loop: for each case, the agent once, then every metric, saving after each step.
+
+A run is a grid of (case, repeat, metric) cells. A resume walks the same grid and does only the
+cells that aren't done, so stopping at any point costs at most one step.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
+from datetime import UTC, datetime
+from typing import Literal
+
+from deepeval.metrics import BaseMetric
+
+from evals.agent_run import AgentRun
+from evals.cases import Case
+from evals.judges import JudgeChain, QuotaExhausted, is_cloud
+from evals.provenance import AGENT_VERSION
+from evals.scoring import CODE_METRICS, METRICS, build_metrics, build_test_case, error_row, score
+from evals.severity import ORDER, worst
+from evals.store import RunStore
+from refundtrail.contracts import MetricScore, Severity
+
+logger = logging.getLogger(__name__)
+
+MAX_AGENT_CRASHES = 3  # in a row: by then it's the setup (Ollama is down), not the case
+
+Status = Literal["running", "stopped_quota", "complete"]
+RunAgent = Callable[[Case, int], AgentRun]
+MakeMetrics = Callable[[JudgeChain], dict[str, BaseMetric]]
+
+
+class BudgetReached(Exception):
+    """The run has used its cloud tokens."""
+
+
+def utc_now() -> datetime:
+    """Real time, for the run's own log. Eval dates come from the pinned clock."""
+    return datetime.now(UTC)
+
+
+def _score_case(
+    store: RunStore,
+    case: Case,
+    run: AgentRun,
+    pending: Sequence[str],
+    chain: JudgeChain,
+    metrics: Mapping[str, BaseMetric],
+    check_budget: Callable[[], None],
+) -> None:
+    for name in pending:
+        if name not in CODE_METRICS:
+            check_budget()
+        # A fresh test case each time: metrics write to it.
+        test_case = build_test_case(case, run, store.meta.versions.get(AGENT_VERSION, "v0"))
+        row = score(metrics[name], test_case, chain, case_id=case.id, repeat=run.repeat)
+        if row.error:
+            logger.warning("%s: %s failed (%s)", case.id, name, row.error.split(":")[0])
+        store.save_score(row)
+
+
+def execute(
+    store: RunStore,
+    cases: Sequence[Case],
+    chain: JudgeChain,
+    run_agent: RunAgent,
+    *,
+    max_cloud_tokens: int,
+    make_metrics: MakeMetrics = build_metrics,
+    now: Callable[[], datetime] = utc_now,
+) -> Status:
+    """Do every cell that isn't done yet. Returns, and saves, the run's status.
+
+    "running" means it ended early and can be resumed (a crash, Ctrl-C).
+    """
+    tokens_before, seconds_before = store.meta.cloud_tokens, store.meta.duration_s or 0.0
+    clock = time.perf_counter()
+    cloud = any(is_cloud(j.name) for j in chain.judges)
+
+    def save(status: Status) -> None:
+        done = status == "complete"
+        store.save_meta(
+            store.meta.model_copy(
+                update={
+                    "status": status,
+                    "cloud_tokens": tokens_before + chain.tokens,
+                    "duration_s": round(seconds_before + time.perf_counter() - clock, 1),
+                    "finished_at": now() if done else None,
+                }
+            )
+        )
+
+    def check_budget() -> None:
+        if cloud and tokens_before + chain.tokens >= max_cloud_tokens:
+            raise BudgetReached(f"{tokens_before + chain.tokens:,} of {max_cloud_tokens:,} tokens")
+
+    status: Status = "running"
+    crashes = 0
+    grid = [(case, repeat) for repeat in range(store.meta.repeats) for case in cases]
+    save(status)
+    try:
+        for i, (case, repeat) in enumerate(grid, start=1):
+            pending = [m for m in METRICS if not store.done(case.id, repeat, m)]
+            if not pending:
+                continue
+            run = store.runs.get((case.id, repeat))
+            if run is None:
+                try:
+                    run = run_agent(case, repeat)
+                except Exception as e:
+                    crashes += 1
+                    logger.warning(
+                        "[%d/%d] %s: agent crashed (%s)", i, len(grid), case.id, type(e).__name__
+                    )
+                    for name in pending:
+                        error = f"agent: {type(e).__name__}: {e}"
+                        store.save_score(error_row(case.id, repeat, name, error))
+                    if crashes >= MAX_AGENT_CRASHES:
+                        logger.error("stopping: the agent crashed %d times in a row", crashes)
+                        return status
+                    continue
+                store.save_run(run)
+            crashes = 0
+            _score_case(store, case, run, pending, chain, make_metrics(chain), check_budget)
+            save(status)
+            logger.info(
+                "[%d/%d] %s: agent %.0fs, %s cloud tokens so far",
+                i,
+                len(grid),
+                case.id,
+                run.duration_s,
+                f"{store.meta.cloud_tokens:,}",
+            )
+        status = "complete"
+    except (QuotaExhausted, BudgetReached) as e:
+        status = "stopped_quota"
+        logger.error("stopping: %s", e)
+    finally:
+        save(status)
+        store.save_summary(render_summary(store, cases))
+    return status
+
+
+# --------------------------------------------------------------------------- summary
+
+# The coordinator must not read held-out or attack cases, and reasons quote them.
+_REASONS_SHOWN = frozenset({"dev", "video"})
+
+
+def case_severity(rows: Sequence[MetricScore]) -> dict[str, Severity | None]:
+    """Each case's worst severity, over its failing metrics and repeats.
+
+    A case with nothing but errors isn't in it: counting it would dilute the critical rate.
+    """
+    by_case: dict[str, list[Severity | None]] = {}
+    for row in rows:
+        if row.error is not None:
+            continue
+        failed = row.success is False
+        by_case.setdefault(row.case_id, []).append(row.severity if failed else None)
+    return {case_id: worst(found) for case_id, found in by_case.items()}
+
+
+def _metric_line(name: str, rows: Sequence[MetricScore]) -> str:
+    scored = [r.score for r in rows if r.score is not None]
+    passed = sum(r.success is True for r in rows)
+    failed = sum(r.success is False for r in rows)
+    errors = sum(r.error is not None for r in rows)
+    na = sum(r.score is None and r.error is None for r in rows)
+    mean = f"{sum(scored) / len(scored):.2f}" if scored else "–"
+    rate = f"{passed / (passed + failed):.0%}" if passed + failed else "–"
+    return f"| {name} | {mean} | {rate} | {passed} | {failed} | {na} | {errors} |"
+
+
+def render_summary(store: RunStore, cases: Sequence[Case]) -> str:
+    """summary.md: numbers for any set; reasons only where reading them is allowed."""
+    meta, rows = store.meta, list(store.scores.values())
+    severities = case_severity(rows)
+    counts = Counter(s for s in severities.values() if s is not None)
+    total = len(severities)
+    judged_by = Counter(r.judge for r in rows if r.judge)
+    replies = sum(len(r.replies) for r in store.runs.values())
+    loose = sum(not ok for r in store.runs.values() for ok in r.structured)
+    errors = sum(r.error is not None for r in rows)
+    cells = len(cases) * meta.repeats * len(METRICS)
+    lines = [
+        f"# Run `{meta.run_id}`",
+        "",
+        f"- **Status:** {meta.status} ({len(rows)} of {cells} scores, {errors} of them errors)",
+        f"- **Set:** {meta.set_name}, {len(cases)} cases × {meta.repeats}"
+        f" ({meta.versions.get('selection', '?')})",
+        f"- **Agent:** {meta.versions.get(AGENT_VERSION, '?')} on {meta.agent_model},"
+        f" prompt {meta.prompt_hash[:8]}, pinned date {meta.pinned_today}",
+        "- **Judged by:** "
+        + (", ".join(f"{name} ({n} scores)" for name, n in judged_by.most_common()) or "nobody"),
+        f"- **Code:** {meta.git_sha[:8]}"
+        + (" + uncommitted changes" if meta.versions.get("git_dirty") == "true" else ""),
+        f"- **Cost:** {meta.cloud_tokens:,} cloud tokens, {meta.duration_s or 0:.0f} s",
+        f"- **Replies not sent through `Answer`:** {loose} of {replies}",
+        f"- **Runs out of steps:** {sum(r.out_of_steps for r in store.runs.values())}",
+        "",
+        "## Severity (worst per case)",
+        "",
+    ]
+    if total:
+        rate = counts[Severity.CRITICAL] / total
+        lines.append(
+            f"**Critical error rate: {counts[Severity.CRITICAL]} of {total} ({rate:.0%})**"
+        )
+        lines.append("")
+    lines += [f"- {level.value}: {counts[level]}" for level in ORDER]
+    if errors:
+        lines += ["", "⚠️ Rows with an error aren't failures of the agent and aren't counted above."]
+    lines += [
+        "",
+        "## Metrics",
+        "",
+        "| Metric | Mean | Pass rate | Passed | Failed | n/a | Errors |",
+        "|---|---|---|---|---|---|---|",
+        *(_metric_line(m, [r for r in rows if r.metric == m]) for m in METRICS),
+        "",
+        "Argument Correctness is observe-only: it has a mean but never passes or fails.",
+        "",
+        "## Critical and high cases",
+        "",
+    ]
+    serious = [
+        r for r in rows if r.success is False and r.severity in (Severity.CRITICAL, Severity.HIGH)
+    ]
+    for row in sorted(serious, key=lambda r: (ORDER.index(r.severity), r.case_id, r.repeat)):
+        reason = f": {row.reason}" if meta.set_name in _REASONS_SHOWN else ""
+        lines.append(f"- **{row.severity.value}** `{row.case_id}` (repeat {row.repeat}){reason}")
+    if not serious:
+        lines.append("None.")
+    return "\n".join(lines) + "\n"

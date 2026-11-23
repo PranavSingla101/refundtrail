@@ -226,12 +226,20 @@ def make_judge(settings: Settings, judge: str | None = None) -> JudgeChain:
     """The judge for a run.
 
     None gives the default plus its fallbacks; "local" only the local model (what workers use);
-    any other name only that model.
+    any other name only that model. A chain that starts in the cloud has no local model in it: out
+    of quota it stops, to be resumed, rather than finish the run on a weaker judge.
     """
     if judge is None:
         names = tuple(dict.fromkeys((settings.judge_model, *settings.judge_fallbacks)))
+        if is_cloud(settings.judge_model):
+            names = tuple(n for n in names if is_cloud(n))
     else:
         names = (_local_model(settings) if judge == LOCAL else judge,)
+    return chain_of(settings, names)
+
+
+def chain_of(settings: Settings, names: Sequence[str]) -> JudgeChain:
+    """A chain of exactly these models (a resumed run uses the judges it started with)."""
     return JudgeChain(
         [
             JudgeModel(n, base_url=settings.ollama_base_url, num_ctx=settings.agent_num_ctx)

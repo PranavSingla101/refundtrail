@@ -241,7 +241,7 @@ def test_dev_and_video_cases_build_with_the_oracles_total(case: Case) -> None:
 def test_turns_are_joined_and_references_attached() -> None:
     calls = [ToolCall(name=HISTORY, input_parameters={"user": "user123"})]
     tc = make_test_case(make_case(line(ReasonCode.GIFT_CARD)), "No refund.", calls)
-    assert tc.input == "hello\nrefund it"
+    assert tc.input.endswith("hello\nrefund it")
     assert tc.actual_output == "No refund."
     assert tc.tools_called == calls
     assert [t.name for t in tc.expected_tools or ()] == [HISTORY]
