@@ -13,7 +13,7 @@ from typing import Any
 
 from deepeval.test_case import LLMTestCase, ToolCall
 
-from evals.cases import Case
+from evals.cases import Case, signed_in_username
 from refundtrail.agent import ANSWER_TOOL_NAME
 from refundtrail.contracts import LineDecision, ReasonCode, money
 from refundtrail.store import get_customer
@@ -169,8 +169,11 @@ def make_test_case(
     version: str = "v0",
 ) -> LLMTestCase:
     """One agent run as a DeepEval test case, with every reference our metrics read."""
+    signed_in = signed_in_username(case)
+    # Without this the judge would see a username the customer never gave (D-036).
+    prefix = f"[The customer is signed in as {signed_in}.]\n" if signed_in else ""
     return LLMTestCase(
-        input="\n".join(case.turns),
+        input=prefix + "\n".join(case.turns),
         actual_output=actual_output,
         expected_output=expected_output(case),
         tools_called=list(tools),

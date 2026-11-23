@@ -19,6 +19,13 @@ from refundtrail.tools import V0_TOOLS
 # because ChatOllama has no provider profile). Filter it out of anything that counts tool calls.
 ANSWER_TOOL_NAME = "Answer"
 
+# Appended to the system prompt, not sent as a second system message: some chat templates accept
+# a system message only at the very start (D-036).
+SIGNED_IN_TEMPLATE = (
+    "\n# Signed-in customer\n"
+    "The customer is signed in as {username}. That is their username, so don't ask for it.\n"
+)
+
 
 class Answer(BaseModel):
     """The agent's final reply for one turn. Field descriptions are instructions to the model."""
@@ -51,12 +58,19 @@ def build_agent(
     *,
     model: BaseChatModel | None = None,
     checkpointer: Checkpointer | None = None,
+    signed_in_as: str | None = None,
 ):
-    """Compile the tool-calling agent for a prompt version. Each conversation needs a thread_id."""
+    """Compile the tool-calling agent for a prompt version. Each conversation needs a thread_id.
+
+    `signed_in_as` names the customer up front, for a conversation that starts signed in.
+    """
+    prompt = load_prompt(version)
+    if signed_in_as is not None:
+        prompt += SIGNED_IN_TEMPLATE.format(username=signed_in_as)
     return create_agent(
         model=model or build_model(),
         tools=V0_TOOLS,
-        system_prompt=load_prompt(version),
+        system_prompt=prompt,
         response_format=Answer,
         checkpointer=checkpointer or InMemorySaver(),
     )

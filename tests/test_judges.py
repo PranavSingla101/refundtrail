@@ -15,6 +15,7 @@ from evals.judges import (
     JudgeChain,
     JudgeModel,
     QuotaExhausted,
+    chain_of,
     is_cloud,
     judge_infos,
     make_judge,
@@ -279,11 +280,21 @@ def names(chain: JudgeChain) -> list[str]:
     return [j.name for j in chain.judges]
 
 
-def test_default_judge_has_its_fallbacks() -> None:
+def test_a_cloud_chain_never_ends_on_the_local_model() -> None:
+    assert LOCAL_MODEL in Settings().judge_fallbacks  # it's configured, and left out
     chain = make_judge(Settings())
-    assert names(chain) == [CLOUD, CLOUD_2, LOCAL_MODEL]
-    assert [i.role for i in judge_infos(chain)] == ["default", "fallback", "local"]
+    assert names(chain) == [CLOUD, CLOUD_2]
+    assert [i.role for i in judge_infos(chain)] == ["default", "fallback"]
     assert [i.model for i in judge_infos(chain)] == names(chain)
+
+
+def test_a_chain_that_starts_local_keeps_all_its_judges() -> None:
+    chain = make_judge(Settings(judge_model="my-local:latest", judge_fallbacks=(LOCAL_MODEL,)))
+    assert names(chain) == ["my-local:latest", LOCAL_MODEL]
+
+
+def test_chain_of_is_exactly_the_given_models() -> None:
+    assert names(chain_of(Settings(), [CLOUD_2, LOCAL_MODEL])) == [CLOUD_2, LOCAL_MODEL]
 
 
 def test_local_judge_never_includes_a_cloud_model() -> None:

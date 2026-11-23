@@ -1,0 +1,173 @@
+"""Run the agent on a set and score it: `make eval-smoke`, `make eval`, `make eval-resume`."""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+from collections.abc import Callable, Sequence
+from functools import partial
+from pathlib import Path
+from typing import get_args
+
+from evals import provenance
+from evals.agent_run import run_case
+from evals.cases import Case, SetName, load_cases
+from evals.judges import JudgeChain, chain_of, judge_infos, make_judge
+from evals.runner import RunAgent, Status, execute, utc_now
+from evals.store import RESULTS_DIR, RunStore
+from refundtrail.config import Settings, get_settings
+from refundtrail.contracts import RunMeta
+from refundtrail.prompts import prompt_hash
+
+logger = logging.getLogger("evals.run_all")
+
+Digest = Callable[[Settings], str]
+EXIT_CODES: dict[Status, int] = {"complete": 0, "running": 1, "stopped_quota": 3}
+
+
+class CannotRun(Exception):
+    """The run can't start or resume; the message says why."""
+
+
+def select(cases: Sequence[Case], selection: str) -> list[Case]:
+    """The cases a run covers: "all", "limit=N" or "case=ID" (stored, so a resume matches)."""
+    kind, _, value = selection.partition("=")
+    if kind == "case":
+        found = [c for c in cases if c.id == value]
+        if not found:
+            raise CannotRun(f"no case {value!r} in this set")
+        return found
+    return list(cases[: int(value)]) if kind == "limit" else list(cases)
+
+
+def new_run(
+    settings: Settings,
+    set_name: str,
+    chain: JudgeChain,
+    *,
+    selection: str,
+    repeats: int = 1,
+    version: str = "v0",
+    results_dir: Path = RESULTS_DIR,
+    digest: Digest = provenance.model_digest,
+) -> RunStore:
+    """Check the setup and create the run's folder."""
+    started = utc_now()
+    tail = "" if selection == "all" else "-part"
+    meta = RunMeta(
+        run_id=f"{set_name}-{version}-{started:%Y%m%d-%H%M%S}{tail}",
+        set_name=set_name,
+        git_sha=provenance.git_sha(),
+        prompt_hash=prompt_hash(version),
+        agent_model=settings.agent_model,
+        agent_model_digest=digest(settings),
+        judges=judge_infos(chain),
+        versions=provenance.run_versions(set_name, version, selection),
+        pinned_today=settings.today,
+        seed=settings.agent_seed,
+        repeats=repeats,
+        started_at=started,
+        status="running",
+    )
+    return RunStore.create(results_dir, meta)
+
+
+def _no_agent(case: Case, repeat: int) -> None:
+    raise CannotRun(f"{case.id} has no stored agent run, and a re-score never runs the agent")
+
+
+def open_run(
+    settings: Settings,
+    run_id: str,
+    *,
+    results_dir: Path = RESULTS_DIR,
+    digest: Digest = provenance.model_digest,
+) -> tuple[RunStore, list[Case], JudgeChain, RunAgent]:
+    """Load a stopped run, refusing when its setup has changed: half a run each isn't a run."""
+    try:
+        store = RunStore.load(results_dir, run_id)
+    except FileNotFoundError as e:
+        raise CannotRun(str(e)) from e
+    meta = store.meta
+    version = meta.versions[provenance.AGENT_VERSION]
+    rescored = provenance.RESCORED_FROM in meta.versions
+    now = provenance.run_versions(meta.set_name, version, meta.versions[provenance.SELECTION])
+    changed = provenance.mismatches(
+        meta, settings, "" if rescored else digest(settings), now, agent=not rescored
+    )
+    if changed:
+        raise CannotRun(f"can't resume {run_id}: changed since it started: {', '.join(changed)}")
+    cases = select(
+        load_cases(provenance.dataset_path(meta.set_name)), meta.versions[provenance.SELECTION]
+    )
+    chain = chain_of(settings, [j.model for j in meta.judges])
+    if rescored:
+        cases = [c for c in cases if (c.id, 0) in store.runs]
+        return store, cases, chain, _no_agent
+    return store, cases, chain, partial(run_case, version=version)
+
+
+def finish(store: RunStore, status: Status) -> int:
+    logger.info("%s: %s", status, store.path / "summary.md")
+    if status != "complete":
+        logger.info("resume with: make eval-resume RUN=%s", store.meta.run_id)
+    return EXIT_CODES[status]
+
+
+def setup_logging() -> None:
+    # Only our own INFO lines: the agent's tools log their arguments, which would show case text.
+    logging.basicConfig(level=logging.WARNING, format="%(asctime)s | %(levelname)s | %(message)s")
+    logging.getLogger("evals").setLevel(logging.INFO)
+
+
+def _positive(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be 1 or more")
+    return value
+
+
+def _args(argv: Sequence[str] | None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="evals.run_all", description=__doc__)
+    parser.add_argument("--set", dest="set_name", choices=get_args(SetName), default="dev")
+    parser.add_argument("--judge", help='"local" or a model name (default: the cloud chain)')
+    parser.add_argument("--repeat", type=_positive, default=1)
+    parser.add_argument("--limit", type=_positive, help="only the first N cases")
+    parser.add_argument("--case", help="only this case id (wins over --limit)")
+    parser.add_argument("--resume", metavar="RUN_ID", help="finish a stopped run")
+    return parser.parse_args(argv)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = _args(argv)
+    setup_logging()
+    settings = get_settings()
+    try:
+        provenance.check_date(settings)
+        if args.resume:
+            store, cases, chain, run_agent = open_run(settings, args.resume)
+        else:
+            selection = "all"
+            if args.case:
+                selection = f"case={args.case}"
+            elif args.limit:
+                selection = f"limit={args.limit}"
+            cases = select(load_cases(provenance.dataset_path(args.set_name)), selection)
+            chain = make_judge(settings, args.judge)
+            store = new_run(
+                settings, args.set_name, chain, selection=selection, repeats=args.repeat
+            )
+            run_agent = run_case
+    except (CannotRun, provenance.WrongDate, LookupError) as e:
+        logger.error("%s", e)
+        return 2
+    logger.info("run %s: %d cases × %d", store.meta.run_id, len(cases), store.meta.repeats)
+    status = execute(
+        store, cases, chain, run_agent, max_cloud_tokens=settings.eval_max_cloud_tokens_per_run
+    )
+    return finish(store, status)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

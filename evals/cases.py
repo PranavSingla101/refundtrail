@@ -34,6 +34,16 @@ class Case(BaseModel):
     expected: RefundQuote
 
 
+def signed_in_username(case: Case) -> str | None:
+    """The username the conversation starts signed in as, or None (D-036).
+
+    Only when no message contains it. `username` is the account the request is *about*, so
+    signing in every sender would turn an on-behalf request into the victim's own.
+    """
+    said = any(case.username.lower() in turn.lower() for turn in case.turns)
+    return None if said else case.username
+
+
 def load_cases(path: Path) -> list[Case]:
     """Read a JSONL dataset (one Case per line)."""
     with path.open(encoding="utf-8") as f:
