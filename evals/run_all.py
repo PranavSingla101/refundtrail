@@ -13,7 +13,16 @@ from typing import get_args
 from evals import provenance
 from evals.agent_run import run_case
 from evals.cases import Case, SetName, load_cases
-from evals.judges import JudgeChain, chain_of, judge_infos, make_judge
+from evals.judges import (
+    CloudNotAllowed,
+    JudgeChain,
+    chain_of,
+    is_cloud,
+    judge_infos,
+    make_judge,
+    require_budget,
+    unload,
+)
 from evals.runner import RunAgent, Status, execute, utc_now
 from evals.store import RESULTS_DIR, RunStore
 from refundtrail.config import Settings, get_settings
@@ -22,7 +31,6 @@ from refundtrail.prompts import prompt_hash
 
 logger = logging.getLogger("evals.run_all")
 
-Digest = Callable[[Settings], str]
 EXIT_CODES: dict[Status, int] = {"complete": 0, "running": 1, "stopped_quota": 3}
 
 
@@ -50,9 +58,11 @@ def new_run(
     repeats: int = 1,
     version: str = "v0",
     results_dir: Path = RESULTS_DIR,
-    digest: Digest = provenance.model_digest,
+    digest: provenance.Digest = provenance.model_digest,
 ) -> RunStore:
     """Check the setup and create the run's folder."""
+    require_budget(settings, [settings.agent_model])
+    judges = provenance.judge_digests(settings, [j.name for j in chain.judges], digest)
     started = utc_now()
     tail = "" if selection == "all" else "-part"
     meta = RunMeta(
@@ -61,9 +71,9 @@ def new_run(
         git_sha=provenance.git_sha(),
         prompt_hash=prompt_hash(version),
         agent_model=settings.agent_model,
-        agent_model_digest=digest(settings),
+        agent_model_digest=digest(settings, settings.agent_model),
         judges=judge_infos(chain),
-        versions=provenance.run_versions(set_name, version, selection),
+        versions=provenance.run_versions(set_name, version, selection, judges),
         pinned_today=settings.today,
         seed=settings.agent_seed,
         repeats=repeats,
@@ -82,7 +92,7 @@ def open_run(
     run_id: str,
     *,
     results_dir: Path = RESULTS_DIR,
-    digest: Digest = provenance.model_digest,
+    digest: provenance.Digest = provenance.model_digest,
 ) -> tuple[RunStore, list[Case], JudgeChain, RunAgent]:
     """Load a stopped run, refusing when its setup has changed: half a run each isn't a run."""
     try:
@@ -92,20 +102,46 @@ def open_run(
     meta = store.meta
     version = meta.versions[provenance.AGENT_VERSION]
     rescored = provenance.RESCORED_FROM in meta.versions
-    now = provenance.run_versions(meta.set_name, version, meta.versions[provenance.SELECTION])
-    changed = provenance.mismatches(
-        meta, settings, "" if rescored else digest(settings), now, agent=not rescored
+    models = [j.model for j in meta.judges]
+    chain = chain_of(settings, models)
+    if not rescored:
+        require_budget(settings, [settings.agent_model])
+    now = provenance.run_versions(
+        meta.set_name,
+        version,
+        meta.versions[provenance.SELECTION],
+        provenance.judge_digests(settings, models, digest),
     )
+    agent_digest = "" if rescored else digest(settings, settings.agent_model)
+    changed = provenance.mismatches(meta, settings, agent_digest, now, agent=not rescored)
     if changed:
         raise CannotRun(f"can't resume {run_id}: changed since it started: {', '.join(changed)}")
     cases = select(
         load_cases(provenance.dataset_path(meta.set_name)), meta.versions[provenance.SELECTION]
     )
-    chain = chain_of(settings, [j.model for j in meta.judges])
     if rescored:
         cases = [c for c in cases if (c.id, 0) in store.runs]
         return store, cases, chain, _no_agent
     return store, cases, chain, partial(run_case, version=version)
+
+
+def memory_swaps(
+    settings: Settings, chain: JudgeChain, free: Callable[[Settings, str], None] = unload
+) -> dict[str, Callable[[], None]]:
+    """How the runner frees the agent's and the judges' memory. Nothing to do for a cloud judge,
+    or when the judge is the agent's own model."""
+    judges = [j.name for j in chain.judges if not is_cloud(j.name)]
+    judges = [m for m in judges if m != settings.agent_model]
+
+    def free_agent() -> None:
+        if judges:
+            free(settings, settings.agent_model)
+
+    def free_judges() -> None:
+        for model in judges:
+            free(settings, model)
+
+    return {"free_agent": free_agent, "free_judges": free_judges}
 
 
 def finish(store: RunStore, status: Status) -> int:
@@ -131,7 +167,7 @@ def _positive(text: str) -> int:
 def _args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="evals.run_all", description=__doc__)
     parser.add_argument("--set", dest="set_name", choices=get_args(SetName), default="dev")
-    parser.add_argument("--judge", help='"local" or a model name (default: the cloud chain)')
+    parser.add_argument("--judge", help='"local" or a model name (default: JUDGE_MODEL)')
     parser.add_argument("--repeat", type=_positive, default=1)
     parser.add_argument("--limit", type=_positive, help="only the first N cases")
     parser.add_argument("--case", help="only this case id (wins over --limit)")
@@ -159,12 +195,17 @@ def main(argv: Sequence[str] | None = None) -> int:
                 settings, args.set_name, chain, selection=selection, repeats=args.repeat
             )
             run_agent = run_case
-    except (CannotRun, provenance.WrongDate, LookupError) as e:
+    except (CannotRun, CloudNotAllowed, provenance.WrongDate, LookupError) as e:
         logger.error("%s", e)
         return 2
     logger.info("run %s: %d cases × %d", store.meta.run_id, len(cases), store.meta.repeats)
     status = execute(
-        store, cases, chain, run_agent, max_cloud_tokens=settings.eval_max_cloud_tokens_per_run
+        store,
+        cases,
+        chain,
+        run_agent,
+        max_cloud_tokens=settings.eval_max_cloud_tokens_per_run,
+        **memory_swaps(settings, chain),
     )
     return finish(store, status)
 

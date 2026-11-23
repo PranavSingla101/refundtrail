@@ -12,7 +12,7 @@ import pytest
 from evals import provenance, rescore, run_all, runner
 from evals.agent_run import AgentRun
 from evals.cases import DATASETS_DIR, Case, load_cases
-from evals.judges import JudgeChain, JudgeModel, QuotaExhausted, chain_of
+from evals.judges import CloudNotAllowed, JudgeChain, JudgeModel, QuotaExhausted, chain_of
 from evals.metrics.money import ExactMoneyMetric
 from evals.run_all import CannotRun, new_run, open_run, select
 from evals.runner import case_severity, execute, render_summary
@@ -24,6 +24,8 @@ from refundtrail.contracts import Severity
 DEV = load_cases(DATASETS_DIR / "dev.jsonl")
 CASES = DEV[:3]
 CLOUD, LOCAL = "gpt-oss:120b-cloud", "qwen3.6-35b-iq3:latest"
+GEMMA = "gemma4-26b-iq4:latest"
+PAID = Settings(eval_budget_usd=1)  # most of these runs use a cloud judge, to count its tokens
 BIG = 10**9
 
 
@@ -87,16 +89,17 @@ def metrics(*actions: Any) -> Any:
 
 
 def chain(*names: str) -> JudgeChain:
-    return chain_of(Settings(), names or (CLOUD,))
+    return chain_of(PAID, names or (CLOUD,))
 
 
-def digest(settings: Settings) -> str:
-    return "digest"
+def digest(settings: Settings, model: str) -> str:
+    return f"digest of {model}"
 
 
 def start(tmp_path: Path, **kw: Any) -> RunStore:
     defaults: dict[str, Any] = {"selection": "limit=3", "results_dir": tmp_path, "digest": digest}
-    return new_run(Settings(), kw.pop("set_name", "dev"), chain(), **(defaults | kw))
+    judges = kw.pop("judges", None) or chain()
+    return new_run(PAID, kw.pop("set_name", "dev"), judges, **(defaults | kw))
 
 
 def go(store: RunStore, agent: Any = None, make: Any = None, limit: int = BIG, **kw: Any) -> Any:
@@ -150,19 +153,18 @@ def test_quota_stops_and_resume_does_only_the_rest(tmp_path: Path) -> None:
     store, first = start(tmp_path), Agent()
     plan = [1.0] * (JUDGED + 2) + [QuotaExhausted("empty")]
     assert go(store, first, metrics(*plan)) == "stopped_quota"
-    assert first.ran == [(c.id, 0) for c in CASES[:2]]
+    assert first.ran == [(c.id, 0) for c in CASES]  # the agent phase comes first
     saved = dict(RunStore.load(tmp_path, store.meta.run_id).scores)
     tokens = store.meta.cloud_tokens
     assert tokens == (JUDGED + 2) * 10
     assert store.meta.finished_at is None
-    assert (CASES[1].id, 0, "Exact Money") in saved  # code checks come before the judge
+    for c in CASES:  # every code check comes before the first judge call
+        assert (c.id, 0, "Exact Money") in saved
 
-    again, cases, chain_, _ = open_run(
-        Settings(), store.meta.run_id, results_dir=tmp_path, digest=digest
-    )
+    again, cases, chain_, _ = open_run(PAID, store.meta.run_id, results_dir=tmp_path, digest=digest)
     second = Agent()
     assert go(again, second, cases=cases, chain=chain_) == "complete"
-    assert second.ran == [(CASES[2].id, 0)]  # case 2 was scored from its stored run
+    assert second.ran == []  # judged from the stored runs
     assert {k: again.scores[k] for k in saved} == saved
     assert len(again.scores) == 3 * len(METRICS)
     assert again.meta.cloud_tokens == 3 * JUDGED * 10  # both sittings, nothing twice
@@ -209,6 +211,15 @@ def test_the_budget_does_not_apply_to_a_local_judge(tmp_path: Path) -> None:
     assert go(store, limit=0, chain=chain(LOCAL)) == "complete"
 
 
+def test_a_kill_between_the_run_and_its_code_checks_is_recovered(tmp_path: Path) -> None:
+    store, agent = start(tmp_path), Agent()
+    for case in CASES:
+        store.save_run(Agent()(case, 0))
+    assert go(store, agent) == "complete"
+    assert agent.ran == []
+    assert len(store.scores) == 3 * len(METRICS)
+
+
 def test_ctrl_c_leaves_a_resumable_run(tmp_path: Path) -> None:
     store = start(tmp_path)
 
@@ -221,9 +232,105 @@ def test_ctrl_c_leaves_a_resumable_run(tmp_path: Path) -> None:
     with pytest.raises(KeyboardInterrupt):
         go(store, Stop())
     again = RunStore.load(tmp_path, store.meta.run_id)
-    assert (again.meta.status, again.meta.cloud_tokens) == ("running", JUDGED * 10)
-    assert len(again.scores) == len(METRICS)
+    assert (again.meta.status, again.meta.cloud_tokens) == ("running", 0)
+    assert list(again.runs) == [(CASES[0].id, 0)]
     assert (store.path / "summary.md").is_file()
+
+
+# ------------------------------------------------------------------ one model at a time
+
+
+class Log:
+    """The order of agent runs, judge calls and unloads."""
+
+    def __init__(self) -> None:
+        self.events: list[str] = []
+
+    def agent(self, case: Case, repeat: int) -> AgentRun:
+        self.events.append("agent")
+        return Agent()(case, repeat)
+
+    def judge(self) -> float:
+        self.events.append("judge")
+        return 1.0
+
+    def run(self, store: RunStore, **kw: Any) -> str:
+        return go(
+            store,
+            self.agent,
+            metrics(*[self.judge] * 99),
+            free_agent=lambda: self.events.append("free agent"),
+            free_judges=lambda: self.events.append("free judges"),
+            **kw,
+        )
+
+
+def test_every_agent_run_comes_before_the_first_judge_call(tmp_path: Path) -> None:
+    log = Log()
+    log.run(start(tmp_path))
+    assert log.events == [
+        "free judges",
+        *["agent"] * 3,
+        "free agent",
+        *["judge"] * 3 * JUDGED,
+    ]
+
+
+def test_nothing_is_unloaded_when_there_is_nothing_to_do(tmp_path: Path) -> None:
+    store = start(tmp_path)
+    go(store)
+    log = Log()
+    assert log.run(store) == "complete"
+    assert log.events == []
+
+
+def test_a_fully_scored_case_is_not_run_again_for_a_missing_trace(tmp_path: Path) -> None:
+    store, agent = start(tmp_path), Agent()
+    go(store)
+    store.runs.clear()
+    assert go(store, agent) == "complete"
+    assert agent.ran == []
+
+
+def test_resuming_the_judge_phase_does_not_unload_the_judge(tmp_path: Path) -> None:
+    store = start(tmp_path)
+    go(store, limit=25)
+    log = Log()
+    log.run(store)
+    assert log.events[0] == "free agent"
+    assert set(log.events[1:]) == {"judge"}
+
+
+def test_too_many_crashes_never_load_the_judge(tmp_path: Path) -> None:
+    log = Log()
+
+    def crash(case: Case, repeat: int) -> AgentRun:
+        raise ConnectionError
+
+    log.agent = crash  # type: ignore[method-assign]
+    assert log.run(start(tmp_path)) == "running"
+    assert log.events == ["free judges"]
+
+
+@pytest.mark.parametrize(
+    ("judges", "agent_frees", "judge_frees"),
+    [
+        ((GEMMA,), [LOCAL], [GEMMA]),
+        ((CLOUD,), [], []),  # the agent can stay loaded
+        ((LOCAL,), [], []),  # the same model: nothing to swap
+        ((CLOUD, GEMMA), [LOCAL], [GEMMA]),
+    ],
+)
+def test_which_models_are_freed(
+    judges: tuple[str, ...], agent_frees: list[str], judge_frees: list[str]
+) -> None:
+    freed: list[str] = []
+    swaps = run_all.memory_swaps(PAID, chain(*judges), free=lambda s, m: freed.append(m))
+    swaps["free_agent"]()
+    assert freed == agent_frees
+    freed.clear()
+    swaps["free_judges"]()
+    assert freed == judge_frees
 
 
 # ------------------------------------------------------------------ agent crashes
@@ -262,7 +369,9 @@ def test_crashes_apart_do_not_stop_it(tmp_path: Path) -> None:
 def test_meta_records_the_setup(tmp_path: Path) -> None:
     meta = start(tmp_path).meta
     assert meta.run_id.startswith("dev-v0-") and meta.run_id.endswith("-part")
-    assert (meta.agent_model, meta.agent_model_digest, meta.seed) == (LOCAL, "digest", 7)
+    assert (meta.agent_model, meta.seed) == (LOCAL, 7)
+    assert meta.agent_model_digest == f"digest of {LOCAL}"
+    assert meta.versions["judge_digests"] == ""  # a cloud judge's weights can't be seen
     assert meta.pinned_today == date(2026, 10, 16)
     assert len(meta.git_sha) == 40 and len(meta.prompt_hash) == 64
     assert [j.model for j in meta.judges] == [CLOUD]
@@ -272,12 +381,14 @@ def test_meta_records_the_setup(tmp_path: Path) -> None:
 
 
 def reopen(tmp_path: Path, store: RunStore, settings: Settings | None = None, d: Any = digest):
-    return open_run(settings or Settings(), store.meta.run_id, results_dir=tmp_path, digest=d)
+    return open_run(settings or PAID, store.meta.run_id, results_dir=tmp_path, digest=d)
 
 
 def test_resume_restores_cases_and_judges(tmp_path: Path) -> None:
     store = start(tmp_path, selection=f"case={CASES[1].id}")
-    _, cases, judges, _ = reopen(tmp_path, store, Settings(judge_model="another:cloud"))
+    _, cases, judges, _ = reopen(
+        tmp_path, store, Settings(eval_budget_usd=1, judge_model="another:cloud")
+    )
     assert [c.id for c in cases] == [CASES[1].id]
     assert [j.name for j in judges.judges] == [CLOUD]  # the run's own, not today's setting
 
@@ -285,9 +396,9 @@ def test_resume_restores_cases_and_judges(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("settings", "named"),
     [
-        (Settings(agent_model="other:latest"), "agent model"),
-        (Settings(agent_seed=8), "agent seed"),
-        (Settings(today=date(2026, 10, 17)), "pinned date"),
+        (PAID.model_copy(update={"agent_model": "other:latest"}), "agent model"),
+        (PAID.model_copy(update={"agent_seed": 8}), "agent seed"),
+        (PAID.model_copy(update={"today": date(2026, 10, 17)}), "pinned date"),
     ],
 )
 def test_resume_refuses_changed_settings(tmp_path: Path, settings: Settings, named: str) -> None:
@@ -299,7 +410,42 @@ def test_resume_refuses_changed_settings(tmp_path: Path, settings: Settings, nam
 def test_resume_refuses_other_weights(tmp_path: Path) -> None:
     store = start(tmp_path)
     with pytest.raises(CannotRun, match="digest"):
-        reopen(tmp_path, store, d=lambda s: "other")
+        reopen(tmp_path, store, d=lambda s, m: "other")
+
+
+def test_resume_refuses_other_judge_weights(tmp_path: Path) -> None:
+    store = start(tmp_path, judges=chain(GEMMA))
+    assert store.meta.versions["judge_digests"] == f"{GEMMA}@digest of {GEMMA}"
+    reopen(tmp_path, store)
+    with pytest.raises(CannotRun, match="judge weights"):
+        reopen(tmp_path, store, d=lambda s, m: "new" if m == GEMMA else digest(s, m))
+
+
+def test_resume_refuses_an_unpaid_cloud_judge(tmp_path: Path) -> None:
+    store = start(tmp_path)  # started while there was a budget
+    go(store, limit=25)
+    with pytest.raises(CloudNotAllowed):
+        reopen(tmp_path, store, Settings())
+
+
+def test_rescore_refuses_an_unpaid_cloud_judge(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(rescore, "execute", lambda *a, **kw: pytest.fail("it ran"))
+    assert rescore.main(["--run", "any", "--judge", CLOUD]) == 2
+    assert "would cost money" in caplog.text
+
+
+def test_a_cloud_agent_is_refused_too(tmp_path: Path) -> None:
+    for settings in (Settings(agent_model=CLOUD), Settings(agent_model=CLOUD, eval_budget_usd=0)):
+        with pytest.raises(CloudNotAllowed, match="gpt-oss"):
+            new_run(
+                settings, "dev", chain(GEMMA), selection="all", results_dir=tmp_path, digest=digest
+            )
+    assert list(tmp_path.iterdir()) == []  # refused before a run folder exists
+    store = start(tmp_path, judges=chain(GEMMA))
+    with pytest.raises(CloudNotAllowed):
+        reopen(tmp_path, store, Settings(agent_model=CLOUD))
 
 
 @pytest.mark.parametrize(
@@ -364,11 +510,14 @@ def test_select() -> None:
 def test_rescore_uses_the_stored_runs_and_no_agent(tmp_path: Path) -> None:
     store = start(tmp_path)
     go(store)
-    copied = rescore.copy_run(store.meta.run_id, chain(LOCAL), results_dir=tmp_path)
+    copied = rescore.copy_run(
+        PAID, store.meta.run_id, chain(LOCAL), results_dir=tmp_path, digest=digest
+    )
     assert copied.runs == store.runs
     assert copied.scores == {}
     assert [j.model for j in copied.meta.judges] == [LOCAL]
     assert copied.meta.git_sha == store.meta.git_sha
+    assert copied.meta.versions["judge_digests"] == f"{LOCAL}@digest of {LOCAL}"
     assert (copied.meta.cloud_tokens, copied.meta.status) == (0, "running")
     # The agent's setup may have moved on since; only the scoring setup matters here.
     again, cases, judges, agent = reopen(tmp_path, copied, Settings(agent_model="newer:latest"))
@@ -381,7 +530,9 @@ def test_rescore_uses_the_stored_runs_and_no_agent(tmp_path: Path) -> None:
 def test_rescore_leaves_out_cases_without_a_stored_run(tmp_path: Path) -> None:
     store = start(tmp_path)
     go(store, Agent(crash=(CASES[0].id,)))
-    copied = rescore.copy_run(store.meta.run_id, chain(LOCAL), results_dir=tmp_path)
+    copied = rescore.copy_run(
+        PAID, store.meta.run_id, chain(LOCAL), results_dir=tmp_path, digest=digest
+    )
     _, cases, _, agent = reopen(tmp_path, copied)
     assert [c.id for c in cases] == [c.id for c in CASES[1:]]
     with pytest.raises(CannotRun):
@@ -392,7 +543,7 @@ def test_rescore_refuses_a_changed_dataset(tmp_path: Path, monkeypatch: pytest.M
     store = start(tmp_path)
     monkeypatch.setattr(provenance, "dataset_sha256", lambda *a: "changed")
     with pytest.raises(CannotRun, match="dataset"):
-        rescore.copy_run(store.meta.run_id, chain(LOCAL), results_dir=tmp_path)
+        rescore.copy_run(PAID, store.meta.run_id, chain(LOCAL), results_dir=tmp_path, digest=digest)
 
 
 # ------------------------------------------------------------------ summary and blindness
@@ -484,7 +635,8 @@ def cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 def test_smoke_arguments(cli: dict[str, Any]) -> None:
     assert run_all.main(["--set", "dev", "--limit", "1", "--judge", "local"]) == 0
     assert [c.id for c in cli["cases"]] == [DEV[0].id]
-    assert cli["judges"] == [LOCAL]
+    assert cli["judges"] == [GEMMA]
+    assert {"free_agent", "free_judges"} <= set(cli)
     assert cli["max_cloud_tokens"] == 2_000_000
 
 
@@ -492,7 +644,7 @@ def test_a_named_case_wins_over_the_limit(cli: dict[str, Any]) -> None:
     # `make eval-smoke CASE=…` passes both.
     run_all.main(["--limit", "1", "--case", DEV[5].id])
     assert [c.id for c in cli["cases"]] == [DEV[5].id]
-    assert LOCAL not in cli["judges"]
+    assert cli["judges"] == [GEMMA]  # the default
 
 
 @pytest.mark.parametrize(("status", "code"), [("stopped_quota", 3), ("running", 1)])
@@ -501,7 +653,9 @@ def test_an_unfinished_run_is_not_a_success(cli: dict[str, Any], status: str, co
     assert run_all.main(["--limit", "1"]) == code
 
 
-@pytest.mark.parametrize("argv", [["--case", "nope"], ["--resume", "nope"]])
+@pytest.mark.parametrize(
+    "argv", [["--case", "nope"], ["--resume", "nope"], ["--limit", "1", "--judge", CLOUD]]
+)
 def test_a_run_that_cannot_start_exits_2(cli: dict[str, Any], argv: list[str]) -> None:
     assert run_all.main(argv) == 2
     assert "store" not in cli

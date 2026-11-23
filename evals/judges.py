@@ -26,6 +26,7 @@ LOCAL = "local"
 BACKOFF_S: tuple[float, ...] = (5.0, 20.0, 60.0)  # waits between tries of one rate-limited call
 JSON_TRIES = 3
 TIMEOUT_S = 300.0
+UNLOAD_TRIES = 30  # seconds
 
 _QUOTA_STATUS = frozenset({402, 429})
 _TRANSIENT_STATUS = frozenset({500, 502, 503, 504})
@@ -39,9 +40,23 @@ class BadJudgeOutput(ValueError):
     """A judge kept replying with JSON that doesn't fit the metric's schema."""
 
 
+class CloudNotAllowed(ValueError):
+    """A cloud model was asked for while the budget is $0: cloud calls cost money."""
+
+
 def is_cloud(model: str) -> bool:
     """Ollama Cloud models are tagged `:cloud` or `-cloud`; everything else runs on this Mac."""
-    return model.endswith(("-cloud", ":cloud"))
+    return model.lower().endswith(("-cloud", ":cloud"))
+
+
+def require_budget(settings: Settings, models: Sequence[str]) -> None:
+    """Refuse cloud models while the budget is $0 (D-038)."""
+    cloud = [m for m in models if is_cloud(m)]
+    if cloud and not settings.eval_budget_usd > 0:  # written so that NaN is refused too
+        raise CloudNotAllowed(
+            f"{', '.join(cloud)} would cost money and EVAL_BUDGET_USD is 0. Use JUDGE=local; if "
+            "you didn't ask for a cloud model, remove JUDGE_MODEL and JUDGE_FALLBACKS from .env"
+        )
 
 
 def think_for(model: str) -> str | bool:
@@ -217,11 +232,6 @@ class JudgeChain(_Judge):
         )
 
 
-def _local_model(settings: Settings) -> str:
-    chain = (settings.judge_model, *settings.judge_fallbacks)
-    return next((m for m in chain if not is_cloud(m)), settings.agent_model)
-
-
 def make_judge(settings: Settings, judge: str | None = None) -> JudgeChain:
     """The judge for a run.
 
@@ -234,18 +244,51 @@ def make_judge(settings: Settings, judge: str | None = None) -> JudgeChain:
         if is_cloud(settings.judge_model):
             names = tuple(n for n in names if is_cloud(n))
     else:
-        names = (_local_model(settings) if judge == LOCAL else judge,)
+        names = (settings.local_judge_model if judge == LOCAL else judge,)
     return chain_of(settings, names)
 
 
 def chain_of(settings: Settings, names: Sequence[str]) -> JudgeChain:
-    """A chain of exactly these models (a resumed run uses the judges it started with)."""
+    """A chain of exactly these models (a resumed run uses the judges it started with).
+
+    Every chain is built here, so this is where unpaid cloud judges are refused.
+    """
+    require_budget(settings, names)
     return JudgeChain(
         [
             JudgeModel(n, base_url=settings.ollama_base_url, num_ctx=settings.agent_num_ctx)
             for n in names
         ]
     )
+
+
+def _tagged(model: str) -> str:
+    """Ollama's own name for a model: an untagged one is `:latest`."""
+    return model if ":" in model else f"{model}:latest"
+
+
+def unload(
+    settings: Settings,
+    model: str,
+    *,
+    client: Any = None,
+    sleep: Callable[[float], None] = time.sleep,
+) -> None:
+    """Free a local model's memory, and wait until it's gone.
+
+    The agent and the judge are 14 GB each and the Mac has 32. Never raises: if it fails, Ollama
+    makes room by itself when the next model loads, only less predictably.
+    """
+    try:
+        client = client or ollama.Client(host=settings.ollama_base_url, timeout=TIMEOUT_S)
+        client.generate(model=model, keep_alive=0)  # no prompt: just unload
+        for _ in range(UNLOAD_TRIES):
+            if _tagged(model) not in {m.model for m in client.ps().models}:
+                return
+            sleep(1.0)
+        logger.warning("%s is still loaded after %d s", model, UNLOAD_TRIES)
+    except Exception as e:
+        logger.warning("couldn't unload %s (%s)", model, type(e).__name__)
 
 
 def judge_infos(chain: JudgeChain) -> tuple[JudgeInfo, ...]:
