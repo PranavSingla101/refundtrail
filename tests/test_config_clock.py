@@ -17,8 +17,8 @@ def test_defaults_from_empty_mapping() -> None:
     assert s.agent_model == "qwen3.6-35b-iq3:latest"
     assert s.agent_num_ctx == 16384
     assert s.agent_seed == 7
-    assert s.judge_model == "gpt-oss:120b-cloud"
-    assert s.judge_fallbacks == ("gpt-oss:20b-cloud", "qwen3.6-35b-iq3:latest")
+    assert s.judge_model == s.local_judge_model == "gemma4-26b-iq4:latest"
+    assert s.judge_fallbacks == ()
     assert s.judge_max_concurrent == 1
     assert s.today == date(2026, 10, 16)
     assert s.eval_max_cloud_tokens_per_run == 2_000_000
@@ -34,6 +34,7 @@ def test_every_override() -> None:
             "AGENT_SEED": "42",
             "JUDGE_MODEL": "j1",
             "JUDGE_FALLBACKS": "a,b,c",
+            "LOCAL_JUDGE_MODEL": "j2",
             "JUDGE_MAX_CONCURRENT": "3",
             "REFUNDTRAIL_TODAY": "2027-01-02",
             "EVAL_MAX_CLOUD_TOKENS_PER_RUN": "500",
@@ -46,6 +47,7 @@ def test_every_override() -> None:
     assert s.agent_seed == 42
     assert s.judge_model == "j1"
     assert s.judge_fallbacks == ("a", "b", "c")
+    assert s.local_judge_model == "j2"
     assert s.judge_max_concurrent == 3
     assert s.today == date(2027, 1, 2)
     assert s.eval_max_cloud_tokens_per_run == 500

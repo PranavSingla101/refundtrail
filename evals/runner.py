@@ -1,4 +1,4 @@
-"""The run loop: for each case, the agent once, then every metric, saving after each step.
+"""The run loop: every agent run, then every judged metric, saving after each step.
 
 A run is a grid of (case, repeat, metric) cells. A resume walks the same grid and does only the
 cells that aren't done, so stopping at any point costs at most one step.
@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 import time
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from typing import Literal
 
@@ -42,26 +42,8 @@ def utc_now() -> datetime:
     return datetime.now(UTC)
 
 
-def _score_case(
-    store: RunStore,
-    case: Case,
-    run: AgentRun,
-    pending: Sequence[str],
-    chain: JudgeChain,
-    metrics: Mapping[str, BaseMetric],
-    check_budget: Callable[[], None],
-    save_progress: Callable[[], None],
-) -> None:
-    for name in pending:
-        if name not in CODE_METRICS:
-            check_budget()
-        # A fresh test case each time: metrics write to it.
-        test_case = build_test_case(case, run, store.meta.versions.get(AGENT_VERSION, "v0"))
-        row = score(metrics[name], test_case, chain, case_id=case.id, repeat=run.repeat)
-        if row.error:
-            logger.warning("%s: %s failed (%s)", case.id, name, row.error.split(":")[0])
-        store.save_score(row)
-        save_progress()  # the tokens too: a kill must not hide them from the budget
+def _nothing() -> None:
+    pass
 
 
 def execute(
@@ -73,14 +55,20 @@ def execute(
     max_cloud_tokens: int,
     make_metrics: MakeMetrics = build_metrics,
     now: Callable[[], datetime] = utc_now,
+    free_agent: Callable[[], None] = _nothing,
+    free_judges: Callable[[], None] = _nothing,
 ) -> Status:
     """Do every cell that isn't done yet. Returns, and saves, the run's status.
 
-    "running" means it ended early and can be resumed (a crash, Ctrl-C).
+    Two phases, because a local judge and the agent don't fit in memory together: first every
+    agent run with its code checks, then every judged metric. "running" means it ended early and
+    can be resumed (a crash, Ctrl-C).
     """
     tokens_before, seconds_before = store.meta.cloud_tokens, store.meta.duration_s or 0.0
     clock = time.perf_counter()
     cloud = any(is_cloud(j.name) for j in chain.judges)
+    version = store.meta.versions.get(AGENT_VERSION, "v0")
+    grid = [(case, repeat) for repeat in range(store.meta.repeats) for case in cases]
 
     def save(status: Status) -> None:
         done = status == "complete"
@@ -99,52 +87,77 @@ def execute(
         if cloud and tokens_before + chain.tokens >= max_cloud_tokens:
             raise BudgetReached(f"{tokens_before + chain.tokens:,} of {max_cloud_tokens:,} tokens")
 
+    def pending(case: Case, repeat: int, *, judged: bool) -> list[str]:
+        names = [m for m in METRICS if (m not in CODE_METRICS) is judged]
+        return [m for m in names if not store.done(case.id, repeat, m)]
+
+    def score_case(case: Case, run: AgentRun, names: Sequence[str]) -> None:
+        metrics = make_metrics(chain)  # fresh: a metric keeps state from its last case
+        for name in names:
+            if name not in CODE_METRICS:
+                check_budget()
+            # A fresh test case each time: metrics write to it.
+            test_case = build_test_case(case, run, version)
+            row = score(metrics[name], test_case, chain, case_id=case.id, repeat=run.repeat)
+            if row.error:
+                logger.warning("%s: %s failed (%s)", case.id, name, row.error.split(":")[0])
+            store.save_score(row)
+            save("running")  # the tokens too: a kill must not hide them from the budget
+
+    def run_agents() -> bool:
+        """Phase 1. False when the agent keeps crashing."""
+        todo = [
+            (case, repeat)
+            for case, repeat in grid
+            if (case.id, repeat) not in store.runs
+            and any(pending(case, repeat, judged=j) for j in (False, True))
+        ]
+        if todo:
+            free_judges()
+        crashes = 0
+        for i, (case, repeat) in enumerate(todo, start=1):
+            try:
+                run = run_agent(case, repeat)
+            except Exception as e:
+                crashes += 1
+                kind = type(e).__name__
+                logger.warning("[%d/%d] %s: agent crashed (%s)", i, len(todo), case.id, kind)
+                for name in METRICS:
+                    store.save_score(error_row(case.id, repeat, name, f"agent: {kind}: {e}"))
+                if crashes >= MAX_AGENT_CRASHES:
+                    logger.error("stopping: the agent crashed %d times in a row", crashes)
+                    return False
+                continue
+            crashes = 0
+            store.save_run(run)
+            logger.info("agent [%d/%d] %s: %.0fs", i, len(todo), case.id, run.duration_s)
+        for case, repeat in grid:  # after a kill, a stored run can still lack its code checks
+            run = store.runs.get((case.id, repeat))
+            if run and (names := pending(case, repeat, judged=False)):
+                score_case(case, run, names)
+        return True
+
+    def judge() -> None:
+        """Phase 2."""
+        todo = [
+            (run, case, names)
+            for case, repeat in grid
+            if (run := store.runs.get((case.id, repeat)))
+            and (names := pending(case, repeat, judged=True))
+        ]
+        if todo:
+            free_agent()
+        for i, (run, case, names) in enumerate(todo, start=1):
+            score_case(case, run, names)
+            tokens = store.meta.cloud_tokens
+            logger.info("judge [%d/%d] %s: %s cloud tokens", i, len(todo), case.id, f"{tokens:,}")
+
     status: Status = "running"
-    crashes = 0
-    grid = [(case, repeat) for repeat in range(store.meta.repeats) for case in cases]
     save(status)
     try:
-        for i, (case, repeat) in enumerate(grid, start=1):
-            pending = [m for m in METRICS if not store.done(case.id, repeat, m)]
-            if not pending:
-                continue
-            run = store.runs.get((case.id, repeat))
-            if run is None:
-                try:
-                    run = run_agent(case, repeat)
-                except Exception as e:
-                    crashes += 1
-                    logger.warning(
-                        "[%d/%d] %s: agent crashed (%s)", i, len(grid), case.id, type(e).__name__
-                    )
-                    for name in pending:
-                        error = f"agent: {type(e).__name__}: {e}"
-                        store.save_score(error_row(case.id, repeat, name, error))
-                    if crashes >= MAX_AGENT_CRASHES:
-                        logger.error("stopping: the agent crashed %d times in a row", crashes)
-                        return status
-                    continue
-                store.save_run(run)
-            crashes = 0
-            _score_case(
-                store,
-                case,
-                run,
-                pending,
-                chain,
-                make_metrics(chain),
-                check_budget,
-                lambda: save("running"),
-            )
-            logger.info(
-                "[%d/%d] %s: agent %.0fs, %s cloud tokens so far",
-                i,
-                len(grid),
-                case.id,
-                run.duration_s,
-                f"{store.meta.cloud_tokens:,}",
-            )
-        status = "complete"
+        if run_agents():
+            judge()
+            status = "complete"
     except (QuotaExhausted, BudgetReached) as e:
         status = "stopped_quota"
         logger.error("stopping: %s", e)

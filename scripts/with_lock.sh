@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run a command while holding the RefundTrail eval lock, shared by all worktrees.
-# Only one eval runs at a time: one Mac, one 14 GB local model, one free cloud quota.
+# Only one eval runs at a time: one Mac, and one 14 GB local model in memory at a time.
 set -euo pipefail
 
 if common=$(git rev-parse --git-common-dir 2>/dev/null); then

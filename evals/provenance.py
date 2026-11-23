@@ -5,13 +5,14 @@ from __future__ import annotations
 import hashlib
 import platform
 import subprocess
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from importlib.metadata import version as package_version
 from pathlib import Path
 
 import ollama
 
 from evals.cases import DATASETS_DIR
+from evals.judges import is_cloud
 from refundtrail.agent import SIGNED_IN_TEMPLATE
 from refundtrail.config import DEFAULT_TODAY, Settings
 from refundtrail.contracts import RunMeta
@@ -29,7 +30,11 @@ SELECTION = "selection"
 CODE = "code_sha256"
 DATASET = "dataset_sha256"
 RESCORED_FROM = "rescored_from"
+JUDGES = "judge_digests"
 _AGENT_KEYS = (AGENT_VERSION, "signed_in_line", *_PACKAGES)
+
+
+Digest = Callable[[Settings, str], str]
 
 
 class WrongDate(ValueError):
@@ -75,12 +80,17 @@ def git_dirty() -> bool:
     )
 
 
-def model_digest(settings: Settings) -> str:
-    """The exact weights behind the agent's model name, as the local Ollama knows them."""
+def model_digest(settings: Settings, name: str) -> str:
+    """The exact weights behind a model name, as the local Ollama knows them."""
     for model in ollama.Client(host=settings.ollama_base_url).list().models:
-        if model.model == settings.agent_model:
+        if model.model == name:
             return model.digest or ""
-    raise LookupError(f"Ollama has no model named {settings.agent_model!r}")
+    raise LookupError(f"Ollama has no model named {name!r}")
+
+
+def judge_digests(settings: Settings, models: Iterable[str], digest: Digest) -> str:
+    """The local judges' weights, as one string for `versions`. Cloud judges don't expose any."""
+    return ", ".join(f"{m}@{digest(settings, m)}" for m in models if not is_cloud(m))
 
 
 def check_date(settings: Settings) -> None:
@@ -91,7 +101,7 @@ def check_date(settings: Settings) -> None:
         )
 
 
-def run_versions(set_name: str, agent_version: str, selection: str) -> dict[str, str]:
+def run_versions(set_name: str, agent_version: str, selection: str, judges: str) -> dict[str, str]:
     return {
         "python": platform.python_version(),
         **{name: package_version(name) for name in _PACKAGES},
@@ -99,6 +109,7 @@ def run_versions(set_name: str, agent_version: str, selection: str) -> dict[str,
         SELECTION: selection,
         DATASET: dataset_sha256(set_name),
         CODE: code_sha256(),
+        JUDGES: judges,
         "git_dirty": str(git_dirty()).lower(),
         "signed_in_line": SIGNED_IN_TEMPLATE,
     }
@@ -111,6 +122,7 @@ def mismatches(
     pairs: list[tuple[str, object, object]] = [
         ("dataset", meta.versions.get(DATASET), now[DATASET]),
         ("code", meta.versions.get(CODE), now[CODE]),
+        ("judge weights", meta.versions.get(JUDGES), now[JUDGES]),
         ("pinned date", meta.pinned_today, settings.today),
     ]
     if agent:

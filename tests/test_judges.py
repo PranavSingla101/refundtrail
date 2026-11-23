@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from evals.judges import (
     BadJudgeOutput,
+    CloudNotAllowed,
     JudgeChain,
     JudgeModel,
     QuotaExhausted,
@@ -20,6 +21,7 @@ from evals.judges import (
     judge_infos,
     make_judge,
     think_for,
+    unload,
 )
 from refundtrail.config import Settings
 
@@ -280,9 +282,47 @@ def names(chain: JudgeChain) -> list[str]:
     return [j.name for j in chain.judges]
 
 
-def test_a_cloud_chain_never_ends_on_the_local_model() -> None:
-    assert LOCAL_MODEL in Settings().judge_fallbacks  # it's configured, and left out
-    chain = make_judge(Settings())
+GEMMA = "gemma4-26b-iq4:latest"
+# An account with money on it, and the judges an .env from before D-038 still names.
+PAID = Settings(
+    eval_budget_usd=1, judge_model=CLOUD, judge_fallbacks=(CLOUD_2, LOCAL_MODEL), agent_model="a"
+)
+OLD_ENV = PAID.model_copy(update={"eval_budget_usd": 0.0})
+
+
+@pytest.mark.parametrize("judge", [None, "local"])
+def test_the_default_judge_is_local_gemma(judge: str | None) -> None:
+    chain = make_judge(Settings(), judge)
+    assert names(chain) == [GEMMA]
+    assert [i.role for i in judge_infos(chain)] == ["local"]
+
+
+def test_the_default_judge_is_not_the_agents_model() -> None:
+    assert Settings().judge_model != Settings().agent_model
+
+
+def test_local_means_gemma_whatever_an_old_env_says() -> None:
+    assert names(make_judge(OLD_ENV, "local")) == [GEMMA]
+
+
+@pytest.mark.parametrize("budget", [0.0, -1.0, float("nan")])
+@pytest.mark.parametrize("judge", [None, CLOUD, "new-model:CLOUD"])
+def test_cloud_judges_are_refused_without_a_budget(budget: float, judge: str | None) -> None:
+    with pytest.raises(CloudNotAllowed, match="EVAL_BUDGET_USD is 0"):
+        make_judge(OLD_ENV.model_copy(update={"eval_budget_usd": budget}), judge)
+
+
+def test_one_cloud_judge_anywhere_in_a_chain_is_refused() -> None:
+    with pytest.raises(CloudNotAllowed, match=CLOUD_2):
+        chain_of(Settings(), [LOCAL_MODEL, CLOUD_2])
+    with pytest.raises(CloudNotAllowed):
+        make_judge(Settings(judge_fallbacks=(CLOUD_2,)))
+    with pytest.raises(CloudNotAllowed):
+        make_judge(Settings(local_judge_model=CLOUD), "local")
+
+
+def test_a_paid_cloud_chain_never_ends_on_the_local_model() -> None:
+    chain = make_judge(PAID)
     assert names(chain) == [CLOUD, CLOUD_2]
     assert [i.role for i in judge_infos(chain)] == ["default", "fallback"]
     assert [i.model for i in judge_infos(chain)] == names(chain)
@@ -294,28 +334,53 @@ def test_a_chain_that_starts_local_keeps_all_its_judges() -> None:
 
 
 def test_chain_of_is_exactly_the_given_models() -> None:
-    assert names(chain_of(Settings(), [CLOUD_2, LOCAL_MODEL])) == [CLOUD_2, LOCAL_MODEL]
-
-
-def test_local_judge_never_includes_a_cloud_model() -> None:
-    chain = make_judge(Settings(), "local")
-    assert names(chain) == [LOCAL_MODEL]
-    assert [i.role for i in judge_infos(chain)] == ["local"]
-
-
-def test_local_judge_is_the_agent_model_when_the_chain_is_all_cloud() -> None:
-    settings = Settings(judge_fallbacks=(CLOUD_2,), agent_model="some-local:latest")
-    assert names(make_judge(settings, "local")) == ["some-local:latest"]
+    assert names(chain_of(PAID, [CLOUD_2, LOCAL_MODEL])) == [CLOUD_2, LOCAL_MODEL]
 
 
 def test_a_named_judge_stands_alone() -> None:
-    chain = make_judge(Settings(), CLOUD_2)
+    chain = make_judge(PAID, CLOUD_2)
     assert names(chain) == [CLOUD_2]
     assert [i.role for i in judge_infos(chain)] == ["default"]
 
 
 def test_a_repeated_fallback_is_listed_once() -> None:
-    assert names(make_judge(Settings(judge_fallbacks=(CLOUD, CLOUD_2)))) == [CLOUD, CLOUD_2]
+    settings = PAID.model_copy(update={"judge_fallbacks": (CLOUD, CLOUD_2)})
+    assert names(make_judge(settings)) == [CLOUD, CLOUD_2]
+
+
+class FakeOllama:
+    """Says a model is loaded for the first `busy` looks."""
+
+    def __init__(self, loaded: str, busy: int = 0) -> None:
+        self.loaded, self.busy, self.asked = loaded, busy, []
+
+    def generate(self, **kwargs: Any) -> None:
+        self.asked.append(kwargs)
+
+    def ps(self) -> Any:
+        self.busy -= 1
+        there = [SimpleNamespace(model=self.loaded)] if self.busy >= 0 else []
+        return SimpleNamespace(models=[SimpleNamespace(model="other:latest"), *there])
+
+
+@pytest.mark.parametrize("name", ["m:latest", "m"])
+def test_unload_waits_until_the_model_is_gone(name: str) -> None:
+    client, waits = FakeOllama("m:latest", busy=2), []
+    unload(Settings(), name, client=client, sleep=waits.append)
+    assert client.asked == [{"model": name, "keep_alive": 0}]  # no prompt, so nothing is generated
+    assert waits == [1.0, 1.0]
+
+
+def test_unload_gives_up_with_a_warning(caplog: pytest.LogCaptureFixture) -> None:
+    waits: list[float] = []
+    unload(Settings(), "m", client=FakeOllama("m:latest", busy=999), sleep=waits.append)
+    assert len(waits) == 30
+    assert "still loaded" in caplog.text
+
+
+def test_unload_never_raises(caplog: pytest.LogCaptureFixture) -> None:
+    unload(Settings(), "m", client=object())
+    assert "couldn't unload m (AttributeError)" in caplog.text
 
 
 def test_settings_reach_the_judges() -> None:

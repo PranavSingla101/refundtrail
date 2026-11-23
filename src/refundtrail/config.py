@@ -27,11 +27,13 @@ class Settings(BaseModel):
     agent_model: str = "qwen3.6-35b-iq3:latest"
     agent_num_ctx: int = 16384
     agent_seed: int = 7
-    judge_model: str = "gpt-oss:120b-cloud"
-    judge_fallbacks: tuple[str, ...] = ("gpt-oss:20b-cloud", "qwen3.6-35b-iq3:latest")
+    judge_model: str = "gemma4-26b-iq4:latest"
+    judge_fallbacks: tuple[str, ...] = ()  # only a cloud judge can run out and need one
+    local_judge_model: str = "gemma4-26b-iq4:latest"  # what JUDGE=local means
     judge_max_concurrent: int = 1
     today: date = DEFAULT_TODAY
     eval_max_cloud_tokens_per_run: int = 2_000_000
+    # A switch, not a meter: at 0 no cloud model is called. It doesn't add up what a run costs.
     eval_budget_usd: float = 0.0
 
 
@@ -82,6 +84,7 @@ _FIELDS: dict[str, tuple[str, Callable[[str, str], object]]] = {
     "AGENT_SEED": ("agent_seed", _parse_int),
     "JUDGE_MODEL": ("judge_model", lambda _n, v: v),
     "JUDGE_FALLBACKS": ("judge_fallbacks", _parse_list),
+    "LOCAL_JUDGE_MODEL": ("local_judge_model", lambda _n, v: v),
     "JUDGE_MAX_CONCURRENT": ("judge_max_concurrent", lambda n, v: _parse_int(n, v, minimum=1)),
     "REFUNDTRAIL_TODAY": ("today", _parse_date),
     "EVAL_MAX_CLOUD_TOKENS_PER_RUN": (
