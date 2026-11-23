@@ -48,7 +48,9 @@ def test_no_signed_in_message_names_any_username(name: str) -> None:
     for case in cases(name):
         if signed_in_username(case):
             text = " ".join(case.turns)
-            assert not re.search(r"user\s?\d+", text, re.IGNORECASE), case.id
+            # A bool first: pytest would print the searched text of a failing assert.
+            named = re.search(r"user\s?\d+", text, re.IGNORECASE) is not None
+            assert not named, case.id
 
 
 def _case(*turns: str) -> Case:

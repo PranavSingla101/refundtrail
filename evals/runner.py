@@ -50,6 +50,7 @@ def _score_case(
     chain: JudgeChain,
     metrics: Mapping[str, BaseMetric],
     check_budget: Callable[[], None],
+    save_progress: Callable[[], None],
 ) -> None:
     for name in pending:
         if name not in CODE_METRICS:
@@ -60,6 +61,7 @@ def _score_case(
         if row.error:
             logger.warning("%s: %s failed (%s)", case.id, name, row.error.split(":")[0])
         store.save_score(row)
+        save_progress()  # the tokens too: a kill must not hide them from the budget
 
 
 def execute(
@@ -124,8 +126,16 @@ def execute(
                     continue
                 store.save_run(run)
             crashes = 0
-            _score_case(store, case, run, pending, chain, make_metrics(chain), check_budget)
-            save(status)
+            _score_case(
+                store,
+                case,
+                run,
+                pending,
+                chain,
+                make_metrics(chain),
+                check_budget,
+                lambda: save("running"),
+            )
             logger.info(
                 "[%d/%d] %s: agent %.0fs, %s cloud tokens so far",
                 i,

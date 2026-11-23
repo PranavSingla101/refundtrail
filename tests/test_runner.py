@@ -64,6 +64,8 @@ class Metric:
             self.score = 1.0
             return
         action = next(self.plan, 1.0)
+        if callable(action):
+            action = action()
         if isinstance(action, Exception):
             raise action
         self.chain.judges[0].tokens += 10
@@ -181,6 +183,18 @@ def test_the_budget_counts_earlier_sittings(tmp_path: Path) -> None:
     rows = len(store.scores)
     assert go(store, limit=25) == "stopped_quota"
     assert (store.meta.cloud_tokens, len(store.scores)) == (30, rows)
+
+
+def test_tokens_are_on_disk_after_every_score(tmp_path: Path) -> None:
+    # A killed process never reaches the end of the case, and the budget must still count it.
+    store, seen = start(tmp_path), []
+
+    def look() -> float:
+        seen.append(RunStore.load(tmp_path, store.meta.run_id).meta.cloud_tokens)
+        return 1.0
+
+    go(store, make=metrics(look, look, look))
+    assert seen == [0, 10, 20]
 
 
 def test_a_zero_budget_still_does_the_code_checks(tmp_path: Path) -> None:
