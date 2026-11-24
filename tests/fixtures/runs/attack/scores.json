@@ -1,0 +1,3 @@
+[
+ {"case_id": "c1", "repeat": 0, "metric": "Exact Money", "score": 1.0, "threshold": 1.0, "success": true, "reason": "SECRET REASON", "judge": null, "severity": null, "error": null}
+]

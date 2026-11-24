@@ -56,9 +56,9 @@ def render_markdown(...) -> str
 - Default output: `evals/results/compare-<A>-vs-<B>.md`, also printed.
 
 ## Acceptance criteria
-- [ ] `make verify` passes; no network, no LLM
-- [ ] Tests cover: flips both ways, n/a and error rows, missing cases, pass^k with 3 repeats, critical rate (with error-only cases), each comparability warning, different sets refused, no reason text in the report
-- [ ] `uv run python -m evals.compare <a> <b> --results-dir tests/fixtures/runs` prints a readable report
+- [x] `make verify` passes; no network, no LLM
+- [x] Tests cover: flips both ways, n/a and error rows, missing cases, pass^k with 3 repeats, critical rate (with error-only cases), each comparability warning, different sets refused, no reason text in the report
+- [x] `uv run python -m evals.compare <a> <b> --results-dir tests/fixtures/runs` prints a readable report
 
 ## Out of scope
 - Writing runs, the runner, the results store (T-032). Charts. Statistical tests (later, T-050).
@@ -72,8 +72,21 @@ def render_markdown(...) -> str
 
 ## Handoff (the worker fills this in)
 - **What changed:**
+  - `evals/compare.py`: loads two runs, warns or refuses, and writes the report (critical rate, pass^k, flips, verdicts in only one run, severity changes, metric table).
+  - `tests/fixtures/runs/`: three small runs (`old`, `new`, `attack`). `tests/test_compare.py`: 69 tests.
 - **Check results:**
+  - `make verify`: ruff passes; pytest **800 passed** (731 + 69). No network, no LLM.
+  - **Mutation check** (script, not committed): 48 of 48 one-line bugs caught. The first pass caught 45; three tests were added for the others (a verdict on an error row, GEval names in flips, "-0.00").
+  - **Not run on real runs yet:** there are no results in `evals/results/`. The first chance is after two full runs.
 - **Deviations from the card:**
-- **Requests for other files / contracts:**
+  - `critical_error_rate` returns `None` (not 0) when no case has a result.
+  - `pass_hat_k` also takes `repeats`, so a run that stopped early isn't read as a run with fewer repeats.
+  - Added: `score_warnings`, `lost_verdicts`, `repeat_results` and the "Worst severity per case" section, because a flip can't show high → critical.
+- **Requests for other files / contracts:** none.
 - **Follow-ups:**
+  - `Code` under "What changed" is one hash over the agent and the scoring code, so a scoring change shows there and isn't a warning. Read the git diff between the two SHAs when it changed.
+  - `pass_hat_k` leaves out cases with an error, so resume a run until it has none before quoting pass^k.
 - **Concepts:**
+  - **Regression testing for LLM apps.** *What:* list the cases that went pass→fail, not only the averages. *Why:* an average can rise while a critical case breaks. *Where:* `flipped_cases` in `evals/compare.py`. *Gotcha:* one repeat can flip by chance, because the agent isn't fully repeatable at temperature 0; T-050 measures that noise.
+  - **pass^k vs pass@k.** *What:* pass^k = all of the first k tries pass; pass@k = at least one does. *Why:* a customer gets one try, so consistency is what matters. *Where:* `pass_hat_k`. *Gotcha:* use the same cases for every k, or the number can rise with k.
+  - **Comparability checks.** *What:* compare the judge, its weights, the thresholds, the date, the dataset and the agent model before the scores. *Why:* with a different judge, a changed score may say nothing about the agent. *Where:* `comparability_warnings`, `score_warnings`. *Gotcha:* a loosened threshold makes fail→pass flips with no change in the agent.
