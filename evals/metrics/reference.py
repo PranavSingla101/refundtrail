@@ -57,9 +57,9 @@ def _amount(value: Any) -> Any:
         return value
     try:
         number = Decimal(str(value).strip().lstrip("$"))
-    except InvalidOperation:
+        return float(round(number, 2)) if number.is_finite() else value
+    except InvalidOperation:  # not a number, or more digits than Decimal rounds (about $1e26)
         return value
-    return float(round(number, 2)) if number.is_finite() else value
 
 
 def _normalized(call: ToolCall) -> ToolCall:

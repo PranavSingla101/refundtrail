@@ -56,7 +56,10 @@ def _dollars_to_cents(amount: Any) -> int | None:
         return None
     if not value.is_finite():
         return None
-    return int(value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) * 100)
+    try:
+        return int(value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) * 100)
+    except InvalidOperation:  # more digits than Decimal rounds (about $1e26)
+        return None
 
 
 def _as_mapping(output: Any) -> Mapping[str, Any] | None:

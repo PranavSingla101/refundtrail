@@ -2,8 +2,8 @@
 
 Only at milestones: **v0-baseline, v1, v1.0** (D-014). Claude does the whole review (D-030); `agy` is no longer used.
 
-1. `make review BASE=<last tag or first commit>` runs `scripts/review.sh`, which writes the diff to `.review/diff.patch`.
-2. The `reviewer` subagent (Claude, read-only) reads `AGENTS.md`, `docs/store-policy.md` and the diff, then checks every item below in the code itself, not just the diff:
+1. `make review BASE=<last tag or first commit>` runs `scripts/review.sh`, which writes the diff to `.review/diff.patch`, without datasets, drafts and eval results (held-out and attack stay unseen until v1 is frozen).
+2. The `reviewer` subagent (Claude, read-only) reads `AGENTS.md`, `docs/store-policy.md` and the diff, then checks every item below in the code itself, not just the diff. It never opens held-out or attack cases; for the leak check it compares them with the prompts by script and prints counts only:
    - **Money paths:** any way to issue a ticket that breaks `docs/store-policy.md`? Amounts computed from LLM input?
    - **Unchecked tool input:** unknown users or items, negative or huge quantities, future dates.
    - **Eval integrity:** held-out or attack data used in prompts, few-shot examples or tuning; thresholds changed without a `DECISIONS.md` entry.

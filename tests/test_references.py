@@ -267,3 +267,17 @@ def test_tool_calls_come_out_of_messages_without_answer() -> None:
     assert [(c.name, c.input_parameters, c.output) for c in calls] == [
         (HISTORY, {"user": "u"}, "orders")
     ]
+
+
+def test_an_unknown_user_who_names_no_item_is_told_the_username_is_invalid() -> None:
+    case = make_case(explicit=False, user="user999")
+    assert case.expected.lines == ()
+    reply = expected_output(case)
+    assert "username isn't valid" in reply
+    assert "no purchases on record" not in reply
+
+
+def test_a_known_user_without_orders_is_not_an_unknown_one() -> None:
+    reply = expected_output(make_case(explicit=False, user="user153"))
+    assert "no purchases on record" in reply
+    assert "isn't valid" not in reply
