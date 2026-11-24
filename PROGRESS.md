@@ -14,6 +14,20 @@ Entry format:
 
 ---
 
+## 2026-11-25 · S5 · M1 code review done, four fixes in; held-out and attack on hold
+- **Done:**
+  - **M1 code review** (reviewer subagent plus an inline second opinion; report in `.review/review-2026-11-25.md`, not committed). No bug that changes v0's dev scores.
+  - **Four fixes merged** (branch `fix/m1-review`, D-041): the unknown-username reference, huge ticket amounts, tests that depended on shell variables, and hidden-set rules in the analyst, review and eval docs. 7 of 7 mutants caught.
+- **Scores:** no new run. `make verify`: **810 tests**. Dev's 122 code-checked scores recomputed offline: 0 differences.
+- **Open issues (later cards):**
+  - **Before T-050:** every repeat uses the same seed at temperature 0; decide whether repeats should vary it. (The agent already isn't fully repeatable.)
+  - **Before any rescore:** `copy_run` keeps the old DeepEval and package versions, and a resume doesn't check them.
+  - **With T-041:** a refused line's review flag can fail a correct ticket (`money.py`); Exact Money compares totals, not ticket lines; the oracle refunds the same line twice if it's requested twice (0 current cases); an on-behalf request with no item gets the owner's purchases as its reference (0 current cases).
+  - **Runner:** three always-crashing cases can block a resume before judging; a run says "complete" and exits 0 despite error rows, so check for 0 errors in `summary.md`; `num_ctx` isn't recorded or checked.
+  - **Small:** Tool Correctness credits a ticket call that failed; lock edge cases (`with_lock.sh`); `add-scenario.md` names Antigravity; `pyyaml` isn't declared; username capitals and the split overlap (D-041); "sockss" in one dev and one held-out case (leave it).
+- **Waiting on user (⚠️):** say when local AI is free (held-out and attack are approved, on hold: another project is using it). Everything under the 2026-11-24 entry is still open except that approval.
+- **Next:** held-out, then attack, on v0 → M1 tag and push.
+
 ## 2026-11-24 · S5 · First full dev run of v0: 4 of 61 cases critical (7%); compare merged
 - **Done:**
   - **T-030, T-031:** judge factory, 4 trace metrics, 3 reference metrics (D-034, D-035).
@@ -42,7 +56,7 @@ Entry format:
   - No smoke reply went through the `Answer` tool; the agent isn't fully repeatable at temperature 0 (T-050).
   - **T-033** has only been run on hand-written runs, because there is only one full run. One code hash covers agent and scoring, so it can't tell a scoring change from an agent change.
 - **Waiting on user (⚠️):**
-  - OK to run held-out (63) and attack (40) on v0 next? About 65 minutes together at the measured speed, more for multi-turn cases.
+  - ~~OK to run held-out (63) and attack (40) on v0 next?~~ Approved 2026-11-25, on hold until local AI is free. About 65 minutes together at the measured speed, more for multi-turn cases.
   - How should Task Completion be reported? Recommended: keep it unchanged, never headline it, and show right refusals as their own row.
   - Approve the push: T-033 and this entry aren't on GitHub yet.
   - Confirm or overrule "Can I get a refund?" = a question (D-032).
