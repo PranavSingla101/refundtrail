@@ -23,6 +23,6 @@ Only the **coordinator** edits this file. Statuses: `draft` → `ready` (card wr
 | T-032 | `run_all`: runner, results store, resume | 3 | Claude (coordinator) | merged | `task/T-032` | S5 · 172 tests (676 total), 52/55 mutants caught (3 equivalent); signed-in username (D-036); local judge only, no cloud run yet; D-037 · Task Completion on "which order?" replies: see T-034 |
 | T-034 | Local Gemma judge, two-phase runs, no unpaid cloud calls | 3 | Claude (coordinator) | merged | `task/T-034` | S5 · 31 tests (707 total), 32/32 mutants caught after one added test; 3-case real run, never both models loaded; D-038 · Task Completion on "which order?" replies settled: n/a (D-039, T-035) |
 | T-035 | Task Completion n/a when the right reply only asks "which order?" | 3 | Claude (coordinator) | merged | `task/T-035` | S5 · 24 tests (731 total), 8/8 mutants caught; 2 affected dev cases run for real; D-039 |
-| T-033 | `compare` report | 3 | Claude Code worker | ready | `task/T-033` | S5 · parallel with T-030–T-032 |
+| T-033 | `compare` report | 3 | Claude Code worker | ready | `task/T-033` | no code yet; update the card (D-037 to D-039) and the worktree (at 66addc9) before starting |
 
 Later cards (T-020…T-055) are listed in `PLAN.md`; they get added here when written.
