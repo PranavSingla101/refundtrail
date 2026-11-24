@@ -14,13 +14,14 @@ Entry format:
 
 ---
 
-## 2026-11-24 · S5 · The eval pipeline works end to end at $0; no full run yet
+## 2026-11-24 · S5 · The eval pipeline works end to end at $0, compare included; no full run yet
 - **Done:**
   - **T-030, T-031:** judge factory, 4 trace metrics, 3 reference metrics (D-034, D-035).
   - **T-032:** `run_all`, results store, resume, re-score. Cases that never state a username start signed in as that customer (D-036, the user's choice; policy §3a). Runner rules: D-037.
   - **T-034:** the judge is local `gemma4-26b-iq4` and cloud models are refused while `EVAL_BUDGET_USD` is 0 (D-038). Agent phase first, then judge phase, so only one 14 GB model is loaded.
   - **T-035:** Task Completion is n/a when the right reply only asks "which order?" (D-039, the user's choice): 5 dev and 2 held-out cases.
-- **Scores:** smoke runs only (a few dev cases), **no full run yet**. `make verify`: **731 tests**. The two smoke runs for T-035 (`draft-edge-ambig-001`, `gen-dev-0026`): Exact Money, Tool Correctness and Answer Correctness 1.0; Task Completion n/a; Step Efficiency 0.5 (failed); Argument Correctness 0.5 (observe-only); no errors.
+  - **T-033:** `make compare` (D-040): comparability warnings, critical rate, pass^k, flips, n/a and error counts beside every pass rate. 48/48 mutants caught.
+- **Scores:** smoke runs only (a few dev cases), **no full run yet**. `make verify`: **800 tests**. The two smoke runs for T-035 (`draft-edge-ambig-001`, `gen-dev-0026`): Exact Money, Tool Correctness and Answer Correctness 1.0; Task Completion n/a; Step Efficiency 0.5 (failed); Argument Correctness 0.5 (observe-only); no errors.
   - **Cost and time:** $0. Agent about 6 s per case, judge about 33 s: 61 dev cases are projected at about 40 minutes.
 - **Open issues:**
   - **Judge:** Gemma was compared on 75 dev controls we wrote ourselves; Argument Correctness, Step Efficiency and the plan metrics weren't covered. It believes false ticket claims (Exact Money reports `missing_ticket`, high). T-052's human labels are the real check.
@@ -28,14 +29,15 @@ Entry format:
   - **Step Efficiency** failed all 5 smoke runs in T-034 and T-035 (dev cases). For `draft-edge-ambig-001` the reason was a needless `get_today_date` call.
   - `draft-edge-groc-001`: a right reply failed Answer Correctness with both judges. Check the expected-output wording for question cases with a hold.
   - No smoke reply went through the `Answer` tool; the agent isn't fully repeatable at temperature 0 (T-050).
-  - **T-033:** no code yet. Its worktree is at 66addc9 and must be brought up to `main`, and its card needs D-037 to D-039: show n/a counts beside pass rates, leave cases with only errors out of the critical rate, and warn when judge weights differ.
+  - **T-033** has only been run on hand-written runs, because no real run exists yet. One code hash covers agent and scoring, so it can't tell a scoring change from an agent change.
 - **Waiting on user (⚠️):**
-  - Start T-033, or do the full dev run first?
+  - OK to start the full dev run (about 40 minutes projected, two 14 GB models loaded one after the other)?
+  - Approve the push: T-033 and this entry aren't on GitHub yet.
   - Confirm or overrule "Can I get a refund?" = a question (D-032).
   - OK to change the docs to "6 of the 7 DeepEval metrics use a judge" (Tool Correctness is code)?
   - Check the signed-in username line in `docs/store-policy.md` §3a.
   - Optional: check the Ollama account's usage page for charges from the 2026-11-03 cloud tests.
-- **Next sitting (S5, continued):** the coordinator does T-033 (update its card and worktree first), then the full dev run in the background, then held-out and attack → **M1 `v0-baseline`** (milestone review, tag, push).
+- **Next sitting (S5, continued):** the full dev run in the background, then held-out and attack → **M1 `v0-baseline`** (milestone review, tag, push).
 
 ## 2026-11-20 · S2–S4 · v0 agent chats; oracle, eval sets and the exact-money metric in
 - **Done:**
