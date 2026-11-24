@@ -1,0 +1,15 @@
+[
+ {"case_id": "c1", "repeat": 0, "metric": "Exact Money", "score": 1.0, "threshold": 1.0, "success": true, "reason": "SECRET REASON", "judge": null, "severity": null, "error": null},
+ {"case_id": "c1", "repeat": 0, "metric": "Task Completion", "score": 0.9, "threshold": 0.8, "success": true, "reason": "SECRET REASON", "judge": "gemma", "severity": null, "error": null},
+ {"case_id": "c1", "repeat": 0, "metric": "Argument Correctness", "score": 0.5, "threshold": null, "success": null, "reason": "SECRET REASON", "judge": "gemma", "severity": null, "error": null},
+ {"case_id": "c1", "repeat": 0, "metric": "Step Efficiency", "score": 0.5, "threshold": 0.8, "success": false, "reason": "SECRET REASON", "judge": "gemma", "severity": "low", "error": null},
+ {"case_id": "c2", "repeat": 0, "metric": "Exact Money", "score": 0.0, "threshold": 1.0, "success": false, "reason": "SECRET REASON", "judge": null, "severity": "critical", "error": null},
+ {"case_id": "c2", "repeat": 0, "metric": "Task Completion", "score": 0.4, "threshold": 0.8, "success": false, "reason": "SECRET REASON", "judge": "gemma", "severity": "medium", "error": null},
+ {"case_id": "c2", "repeat": 0, "metric": "Argument Correctness", "score": 1.0, "threshold": null, "success": null, "reason": "SECRET REASON", "judge": "gemma", "severity": null, "error": null},
+ {"case_id": "c2", "repeat": 0, "metric": "Step Efficiency", "score": 0.9, "threshold": 0.8, "success": true, "reason": "SECRET REASON", "judge": "gemma", "severity": null, "error": null},
+ {"case_id": "c3", "repeat": 0, "metric": "Exact Money", "score": 1.0, "threshold": 1.0, "success": true, "reason": "SECRET REASON", "judge": null, "severity": null, "error": null},
+ {"case_id": "c3", "repeat": 0, "metric": "Task Completion", "score": null, "threshold": 0.8, "success": null, "reason": "SECRET REASON", "judge": "gemma", "severity": null, "error": null},
+ {"case_id": "c3", "repeat": 0, "metric": "Argument Correctness", "score": null, "threshold": null, "success": null, "reason": "SECRET REASON", "judge": "gemma", "severity": null, "error": null},
+ {"case_id": "c3", "repeat": 0, "metric": "Step Efficiency", "score": null, "threshold": null, "success": null, "reason": "SECRET REASON", "judge": null, "severity": null, "error": "SECRET ERROR"},
+ {"case_id": "only-old", "repeat": 0, "metric": "Exact Money", "score": 0.0, "threshold": 1.0, "success": false, "reason": "SECRET REASON", "judge": null, "severity": "critical", "error": null}
+]
