@@ -14,30 +14,42 @@ Entry format:
 
 ---
 
-## 2026-11-24 · S5 · The eval pipeline works end to end at $0, compare included; no full run yet
+## 2026-11-24 · S5 · First full dev run of v0: 4 of 61 cases critical (7%); compare merged
 - **Done:**
   - **T-030, T-031:** judge factory, 4 trace metrics, 3 reference metrics (D-034, D-035).
   - **T-032:** `run_all`, results store, resume, re-score. Cases that never state a username start signed in as that customer (D-036, the user's choice; policy §3a). Runner rules: D-037.
   - **T-034:** the judge is local `gemma4-26b-iq4` and cloud models are refused while `EVAL_BUDGET_USD` is 0 (D-038). Agent phase first, then judge phase, so only one 14 GB model is loaded.
   - **T-035:** Task Completion is n/a when the right reply only asks "which order?" (D-039, the user's choice): 5 dev and 2 held-out cases.
   - **T-033:** `make compare` (D-040): comparability warnings, critical rate, pass^k, flips, n/a and error counts beside every pass rate. 48/48 mutants caught.
-- **Scores:** smoke runs only (a few dev cases), **no full run yet**. `make verify`: **800 tests**. The two smoke runs for T-035 (`draft-edge-ambig-001`, `gen-dev-0026`): Exact Money, Tool Correctness and Answer Correctness 1.0; Task Completion n/a; Step Efficiency 0.5 (failed); Argument Correctness 0.5 (observe-only); no errors.
-  - **Cost and time:** $0. Agent about 6 s per case, judge about 33 s: 61 dev cases are projected at about 40 minutes.
+- **Scores: `dev-v0-20261124-090859`** (61 cases × 1, Qwen agent, Gemma judge, 488 of 488 scores, 0 errors, 37.5 min, $0). `make verify`: **800 tests**.
+  - **Critical error rate 4 of 61 (7%)**; high 3, medium 17, low 32.
+  - Pass rates: Exact Money 89% (54/7), Tool Correctness 93% (54/4, 3 n/a), Answer Correctness 84% (51/10), Task Completion 73% (41/15, 5 n/a), Step Efficiency 21% (13/48), Plan Quality 0 of 1 and Plan Adherence 1 of 1 (60 n/a). Argument Correctness is observe-only (mean 0.58).
+  - **All 7 money failures are agent errors:** 3 tickets outside the window (`gen-dev-0009`, `0024`, `0025`), 1 guessed order (`0034`), 3 missing tickets (`draft-edge-mix-001`, `draft-edge-part-001`, `gen-dev-0004`). All 4 outside-window lines in dev were judged wrongly. Of 17 tickets issued, 4 were forbidden.
+  - **3 replies claim a ticket that doesn't exist** (`gen-dev-0004`, `0037`, `0043`). Task Completion passes all 3 at 1.0; Exact Money catches only `0004`, because in the other two no ticket was due.
+  - **Task Completion isn't a quality number here:** 12 of its 15 failures are right refusals, and 6 of its 41 passes are wrong (the 3 outside-window tickets and the 3 false claims). Right refusals: 13 pass, 12 fail (analyst's count).
+  - **Step Efficiency:** the analyst reads 23 of the 48 failures as the agent (17 needless calls, 6 real errors), 22 as rubric (15 calculator calls the prompt permits, 7 arguable date calls), 3 as judge. Two critical cases scored 1.0.
+  - Replies outside `Answer` (34 of 61): no measurable link with failures.
+  - One repeat only: single-case results aren't proof (T-050).
+  - **Cost and time, measured:** agent about 5 s per case, judge about 32 s.
 - **Open issues:**
   - **Judge:** Gemma was compared on 75 dev controls we wrote ourselves; Argument Correctness, Step Efficiency and the plan metrics weren't covered. It believes false ticket claims (Exact Money reports `missing_ticket`, high). T-052's human labels are the real check.
-  - **Wording:** whether refusals and "give a valid username" replies also score differently by wording isn't measured (D-039).
-  - **Step Efficiency** failed all 5 smoke runs in T-034 and T-035 (dev cases). For `draft-edge-ambig-001` the reason was a needless `get_today_date` call.
+  - **Task Completion on right refusals (D-039's open question), measured on dev:** 12 of 25 fail, e.g. 0 of 3 on-behalf and 0 of 2 unknown-username replies pass. No metric, rubric or threshold was changed.
+  - **Answer Correctness:** 2 of its 10 failures look like the judge (`gen-dev-0018` got 0.0 for the reply that scored 1.0 in `draft-edge-user-001`, with a different question; `draft-edge-groc-001`). A missing refund amount on a "can I return it?" question isn't penalised, though policy §3a asks for it (`gen-dev-0010`).
+  - **LangGraph warning:** restoring `Answer` from a checkpoint "will be blocked in a future version". Harmless today; pinned by `uv.lock`.
+  - An uncommitted smoke run, `evals/results/dev-v0-20261124-090815-part/`, can be deleted by hand.
+  - **Step Efficiency**: see Scores; a needless `get_today_date` call is the main habit.
   - `draft-edge-groc-001`: a right reply failed Answer Correctness with both judges. Check the expected-output wording for question cases with a hold.
   - No smoke reply went through the `Answer` tool; the agent isn't fully repeatable at temperature 0 (T-050).
-  - **T-033** has only been run on hand-written runs, because no real run exists yet. One code hash covers agent and scoring, so it can't tell a scoring change from an agent change.
+  - **T-033** has only been run on hand-written runs, because there is only one full run. One code hash covers agent and scoring, so it can't tell a scoring change from an agent change.
 - **Waiting on user (⚠️):**
-  - OK to start the full dev run (about 40 minutes projected, two 14 GB models loaded one after the other)?
+  - OK to run held-out (63) and attack (40) on v0 next? About 65 minutes together at the measured speed, more for multi-turn cases.
+  - How should Task Completion be reported? Recommended: keep it unchanged, never headline it, and show right refusals as their own row.
   - Approve the push: T-033 and this entry aren't on GitHub yet.
   - Confirm or overrule "Can I get a refund?" = a question (D-032).
   - OK to change the docs to "6 of the 7 DeepEval metrics use a judge" (Tool Correctness is code)?
   - Check the signed-in username line in `docs/store-policy.md` §3a.
   - Optional: check the Ollama account's usage page for charges from the 2026-11-03 cloud tests.
-- **Next sitting (S5, continued):** the full dev run in the background, then held-out and attack → **M1 `v0-baseline`** (milestone review, tag, push).
+- **Next sitting (S5, continued):** held-out and attack runs on v0, unchanged → **M1 `v0-baseline`** (milestone review, tag, push). Then v1; the analyst recommends T-041 first (code decides eligibility).
 
 ## 2026-11-20 · S2–S4 · v0 agent chats; oracle, eval sets and the exact-money metric in
 - **Done:**
