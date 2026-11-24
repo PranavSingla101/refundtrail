@@ -24,7 +24,9 @@
    - `traces.jsonl` only if it's under 5 MB
 7. **Compare** with the previous run (`docs/runbooks/compare.md`), and add the headline numbers to `PROGRESS.md`.
 
+8. **Failure analysis: dev and video only.** For `heldout` and `attack`, read `summary.md` (and the compare report) and nothing else until v1 is frozen: no traces, score reasons or case text, by you or by a subagent.
+
 **Never:**
-- tune against `heldout` or `attack`
+- tune against `heldout` or `attack`, or open their cases, traces or reasons before v1 is frozen
 - change thresholds without a `DECISIONS.md` entry
 - run two evals at once (the lock prevents it)
