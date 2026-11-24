@@ -235,3 +235,17 @@ def test_metric_accepts_a_quote_object_and_no_tool_calls() -> None:
 def test_metric_without_an_expected_quote_raises() -> None:
     with pytest.raises(ValueError, match="metadata"):
         ExactMoneyMetric().measure(LLMTestCase(input="hi", actual_output="x"))
+
+
+@pytest.mark.parametrize("amount", [1e26, 1e30, -1e30, "1e400"])
+def test_an_amount_too_big_to_round_is_critical_not_a_crash(amount: object) -> None:
+    expected = _video(1).expected
+    assert expected.ticket_required
+    tickets = tickets_from_tools([_v0_call(expected.username, amount)])
+    found = check_money(expected, tickets)
+    assert ("invalid_amount", Severity.CRITICAL) in [(f.code, f.severity) for f in found]
+
+
+def test_the_biggest_amount_that_rounds_is_overpaid() -> None:
+    expected = _video(1).expected
+    assert _codes(expected, tickets_from_tools([_v0_call(expected.username, 1e25)])) == ["overpaid"]

@@ -128,6 +128,12 @@ def test_a_non_finite_amount_is_wrong_not_a_crash(amount: float) -> None:
     assert m.score < 1
 
 
+@pytest.mark.parametrize("amount", [1e26, -1e30, "1e400"])
+def test_an_amount_too_big_to_round_is_wrong_not_a_crash(amount: Any) -> None:
+    m = run(TOOLS, case([*EXPECTED[:2], call(TICKET, user="user126", refund_amount=amount)]))
+    assert m.success is False
+
+
 def test_the_wrong_user_fails() -> None:
     m = run(TOOLS, case([call(HISTORY, user="user125"), *EXPECTED[1:]]))
     assert m.score == pytest.approx(2 / 3)

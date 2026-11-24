@@ -142,7 +142,9 @@ def _purchases_text(username: str) -> str:
 def expected_output(case: Case) -> str:
     """What a correct reply must say, as facts to check rather than exact words."""
     quote = case.expected
-    if any(line.reason is ReasonCode.UNKNOWN_USER for line in quote.lines):
+    # A request that names no item has no lines, so the store decides who exists, not a reason.
+    unknown = get_customer(quote.username) is None
+    if unknown or any(line.reason is ReasonCode.UNKNOWN_USER for line in quote.lines):
         return (
             "No ticket is issued. The reply says the username isn't valid and asks for a valid "
             "one. It doesn't mention purchase history."
