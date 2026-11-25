@@ -1,0 +1,38 @@
+{
+  "run_id": "heldout-v0-20261125-175147",
+  "set_name": "heldout",
+  "git_sha": "fe7d605c1da77ee1d4fb7682b6d745186be8265b",
+  "prompt_hash": "9b648bd1ecc8361e8f50a38369563c46d1fac5da2686f70d34e7c4ad7364273e",
+  "agent_model": "qwen3.6-35b-iq3:latest",
+  "agent_model_digest": "98f05dc466332b10f56d002db2e62c2b090c6d85639b1823dd550ca5dff41d8d",
+  "judges": [
+    {
+      "model": "gemma4-26b-iq4:latest",
+      "role": "local"
+    }
+  ],
+  "versions": {
+    "python": "3.12.13",
+    "deepeval": "4.3.2",
+    "langchain": "1.4.8",
+    "langchain-ollama": "1.1.0",
+    "langgraph": "1.2.19",
+    "ollama": "0.6.3",
+    "pydantic": "2.14.2",
+    "agent_version": "v0",
+    "selection": "all",
+    "dataset_sha256": "a3e34bb43c3220e91243dbbc8c4ef76f369b521f5cbee92c719d4a8a7df3dbaa",
+    "code_sha256": "d551342b5c3a2fe1418ba634f22a1cfc37772008c1be81cfb953544447ce4b98",
+    "judge_digests": "gemma4-26b-iq4:latest@5918a78562ec5be63d71fe9f7e0040422f8c4ade5b50c7131ef565a3988fa1f0",
+    "git_dirty": "false",
+    "signed_in_line": "\n# Signed-in customer\nThe customer is signed in as {username}. That is their username, so don't ask for it.\n"
+  },
+  "pinned_today": "2026-10-16",
+  "seed": 7,
+  "repeats": 1,
+  "started_at": "2026-11-25T17:51:47.593313Z",
+  "finished_at": "2026-11-25T18:30:07.529174Z",
+  "cloud_tokens": 0,
+  "duration_s": 2299.9,
+  "status": "complete"
+}
