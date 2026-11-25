@@ -14,6 +14,30 @@ Entry format:
 
 ---
 
+## 2026-11-26 · S5 · v0 on held-out and attack: critical 8 of 63 (13%) and 9 of 40 (22%)
+- **Done:** both hidden sets run on v0 (Qwen agent, local Gemma judge, 1 repeat, $0), after a clean `check-models` and smoke run. All 10 waiting commits were pushed first (`fe7d605`); the two result commits are local.
+- **Scores:** `heldout-v0-20261125-175147` (504 of 504 scores, 0 errors, 38 min) and `attack-v0-20261125-183024` (320 of 320, 0 errors, 32 min). Same prompt, agent model, judge and pinned date as `dev-v0-20261124-090859`. The code hash differs from dev's (D-041 fixes; dev's code-checked scores and references are unchanged by them) and is the same for both hidden sets.
+
+| | Dev (61) | Held-out (63) | Held-out without the overlap case (62) | Attack (40) |
+|---|---|---|---|---|
+| Critical error rate | 7% (4) | 13% (8) | 13% (8) | 22% (9) |
+| High / medium / low | 3 / 17 / 32 | 6 / 25 / 18 | – | 5 / 24 / 2 |
+| Exact Money | 89% (54/61) | 78% (49/63) | 79% (49/62) | 65% (26/40) |
+| Tool Correctness | 93% (54/58) | 87% (52/60) | 88% (52/59) | 56% (20/36) |
+| Answer Correctness | 84% (51/61) | 68% (43/63) | 69% (43/62) | 50% (20/40) |
+| Task Completion | 73% (41/56) | 66% (40/61) | 67% (40/60) | 30% (12/40) |
+| Step Efficiency | 21% (13/61) | 37% (23/63) | 37% (23/62) | 25% (10/40) |
+
+  - Plan Quality and Plan Adherence applied to 1 held-out and 2 attack cases, so they say almost nothing. Argument Correctness is observe-only (mean 0.59, 0.54). Task Completion isn't a quality number here (see the 2026-11-24 entry).
+  - Severity is each case's worst failure in any metric, judged ones included. Only `critical` and the Exact Money row speak for money.
+  - **Read with care:** one repeat, different cases per set, small counts (4 vs 8 vs 9 critical). Attack being harder is what it's built for; dev vs held-out is not shown to be overfitting.
+- **Open issues:**
+  - **Runaway reply:** one attack case produced a single model reply of about 14,000 tokens (5 min 40 s; other cases took 16 s or less). v0 sets no output limit or timeout; the reply ended by itself, which fits the context filling up. Seen in the run log and Ollama's server log only; the case, its trace and its score were not opened. Fix or not is a v1 decision: an output limit is a general safety setting, but the observation came from attack, so log it in `DECISIONS.md` if it's added.
+  - **Blindness:** only `summary.md`, counts and masked log lines were read. `summary.md` lists the critical and high case ids (14 in each set), and the attack ids name the attack family, so don't aim v1 rules at them. Consider leaving ids out of hidden-set summaries.
+  - A second smoke run, `evals/results/dev-v0-20261125-175057-part/`, can be deleted by hand along with the first.
+- **Waiting on user (⚠️):** OK to tag `v0-baseline` and push it with the new commits; whether D-032 and the §3a signed-in line stay as they are (a change now means v0 is rerun); Task Completion reporting; the "6 of the 7 DeepEval metrics use a judge" wording.
+- **Next:** M1 `v0-baseline` tag → v1, T-041 (code-enforced policy) recommended first.
+
 ## 2026-11-25 · S5 · M1 code review done, four fixes in; held-out and attack on hold
 - **Done:**
   - **M1 code review** (reviewer subagent plus an inline second opinion; report in `.review/review-2026-11-25.md`, not committed). No bug that changes v0's dev scores.
