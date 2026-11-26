@@ -10,6 +10,7 @@ SET   ?= dev
 JUDGE ?=
 N     ?= 3
 CASE  ?=
+AGENT ?= v0
 WT_ROOT ?= ../refundtrail-wt
 
 JUDGE_ARG := $(if $(JUDGE),--judge $(JUDGE),)
@@ -45,17 +46,17 @@ test: ## pytest (no LLM calls)
 
 verify: lint test ## Lint + tests: the hard gate for merging
 
-eval-smoke: ## 1 case, all metrics (workers: JUDGE=local). Optional CASE=<id>
+eval-smoke: ## 1 case, all metrics (workers: JUDGE=local). Optional CASE=<id>, AGENT=v1
 	$(call need,evals/run_all.py,T-032)
-	scripts/with_lock.sh uv run python -m evals.run_all --set $(SET) --limit 1 $(JUDGE_ARG) $(CASE_ARG)
+	scripts/with_lock.sh uv run python -m evals.run_all --set $(SET) --agent $(AGENT) --limit 1 $(JUDGE_ARG) $(CASE_ARG)
 
-eval: ## Full run on SET (dev|heldout|attack|video). Coordinator only
+eval: ## Full run on SET (dev|heldout|attack|video), AGENT (v0|v1). Coordinator only
 	$(call need,evals/run_all.py,T-032)
-	scripts/with_lock.sh uv run python -m evals.run_all --set $(SET) $(JUDGE_ARG)
+	scripts/with_lock.sh uv run python -m evals.run_all --set $(SET) --agent $(AGENT) $(JUDGE_ARG)
 
 eval-repeat: ## N repeats per case on SET (for pass^k)
 	$(call need,evals/run_all.py,T-050)
-	scripts/with_lock.sh uv run python -m evals.run_all --set $(SET) --repeat $(N) $(JUDGE_ARG)
+	scripts/with_lock.sh uv run python -m evals.run_all --set $(SET) --agent $(AGENT) --repeat $(N) $(JUDGE_ARG)
 
 eval-resume: ## Resume a run stopped by quota: RUN=<run_id>
 	$(call need,evals/run_all.py,T-032)

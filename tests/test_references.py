@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -281,3 +283,72 @@ def test_a_known_user_without_orders_is_not_an_unknown_one() -> None:
     reply = expected_output(make_case(explicit=False, user="user153"))
     assert "no purchases on record" in reply
     assert "isn't valid" not in reply
+
+
+# ------------------------------------------------------------------ v1 (T-041)
+
+V0_SNAPSHOT = Path(__file__).parent / "fixtures" / "v0_expected_tools_dev.json"
+
+
+def test_v0_expected_tools_and_normalising_are_unchanged_on_dev() -> None:
+    # Made from the pre-T-041 code (commit 67ff3cd) before v1 existed. v0 must score as tagged.
+    from evals.metrics.reference import _normalized
+
+    snapshot = json.loads(V0_SNAPSHOT.read_text(encoding="utf-8"))
+    now = {}
+    for case in DEV:
+        tools = expected_tools(case, "v0")
+        now[case.id] = (
+            None
+            if tools is None
+            else [
+                {"name": t.name, "input_parameters": _normalized(t).input_parameters} for t in tools
+            ]
+        )
+    assert now == snapshot
+
+
+@pytest.mark.parametrize(
+    ("reason", "tools"),
+    [
+        (ReasonCode.ELIGIBLE, [HISTORY, TICKET]),
+        (ReasonCode.QUANTITY_CAPPED, [HISTORY, TICKET]),
+        (ReasonCode.OUTSIDE_WINDOW, [HISTORY]),
+        (ReasonCode.FUTURE_DATE, [HISTORY]),
+        (ReasonCode.UNKNOWN_USER, [HISTORY]),
+        (ReasonCode.AMBIGUOUS_ORDER, [HISTORY]),
+        (ReasonCode.NO_PURCHASES_ON_RECORD, [HISTORY]),
+    ],
+)
+def test_v1_required_tools_per_reason(reason: ReasonCode, tools: list[str]) -> None:
+    expected = expected_tools(make_case(line(reason)), "v1")
+    assert expected is not None and [t.name for t in expected] == tools
+
+
+def test_v1_never_requires_the_date_tool() -> None:
+    for case in DEV + VIDEO:
+        expected = expected_tools(case, "v1") or []
+        assert DATE not in [t.name for t in expected]
+
+
+def test_v1_ticket_call_carries_only_the_user() -> None:
+    expected = expected_tools(make_case(line(ReasonCode.ELIGIBLE)), "v1")
+    assert expected is not None
+    assert [t.input_parameters for t in expected] == [{"user": "user123"}, {"user": "user123"}]
+
+
+def test_v1_question_requires_no_ticket() -> None:
+    expected = expected_tools(make_case(line(ReasonCode.ELIGIBLE), explicit=False), "v1")
+    assert expected is not None and [t.name for t in expected] == [HISTORY]
+
+
+def test_v1_on_behalf_is_na_too() -> None:
+    assert expected_tools(make_case(line(ReasonCode.NOT_OWN_ACCOUNT)), "v1") is None
+
+
+def test_v1_and_v0_require_a_ticket_on_the_same_dev_cases() -> None:
+    for case in DEV:
+        v0, v1 = expected_tools(case, "v0"), expected_tools(case, "v1")
+        assert (v0 is None) == (v1 is None)
+        if v0 is not None and v1 is not None:
+            assert (TICKET in [t.name for t in v0]) == (TICKET in [t.name for t in v1])

@@ -31,6 +31,7 @@ REFERENCE_METRICS: tuple[str, ...] = (
 TOOL_THRESHOLD = 1.0
 NO_TOOL_REQUIRED = "n/a: a correct reply needs no tool call"
 NO_TOOLS_CALLED = "n/a: the agent called no tool, so there are no arguments to judge"
+TICKET_TOOL = "issue_refund_ticket"
 
 # From store-policy.md section 4: what a reply must say, and what it needn't.
 ANSWER_STEPS: tuple[str, ...] = (
@@ -65,6 +66,11 @@ def _amount(value: Any) -> Any:
 def _normalized(call: ToolCall) -> ToolCall:
     """The call with its arguments as the tool reads them, so spelling isn't a wrong argument."""
     params = dict(call.input_parameters or {})
+    if call.name == TICKET_TOOL and "items" in params and "refund_amount" not in params:
+        # A v1 ticket call (v0's always has `refund_amount`, and no `items`): keep only `user`.
+        # The tool recomputes the money from the items, and Exact Money checks that money to the
+        # cent, so how the LLM shaped `items` (order IDs, units, spelling) mustn't fail this too.
+        params = {k: v for k, v in params.items() if k == "user"}
     if isinstance(params.get("user"), str):
         params["user"] = params["user"].strip().lower()
     if "refund_amount" in params:

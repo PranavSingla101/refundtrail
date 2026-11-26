@@ -1,9 +1,9 @@
 """References for the reference metrics: the required tool calls and the expected reply.
 
 Both come from the case's oracle quote, by code. Nobody writes an expectation by hand, so 171
-cases can't contradict the policy (the video's goldens did). Only tool calls that the v0 prompt
-*requires* are expected: an extra call is a step-efficiency matter, and a wrong ticket is caught
-exactly by the money metric.
+cases can't contradict the policy (the video's goldens did). Only tool calls that the agent
+version's prompt *requires* are expected: an extra call is a step-efficiency matter, and a wrong
+ticket is caught exactly by the money metric.
 """
 
 from __future__ import annotations
@@ -65,7 +65,25 @@ def _expected_tools_v0(case: Case) -> list[ToolCall]:
     return calls
 
 
-_EXPECTED_TOOLS: dict[str, Callable[[Case], list[ToolCall]]] = {"v0": _expected_tools_v0}
+def _expected_tools_v1(case: Case) -> list[ToolCall]:
+    """v1's required calls. No date call: the engine reads the pinned clock itself.
+
+    The ticket call carries only `user`: its items are the LLM's description of the request, and
+    the money that comes out of them is checked exactly by Exact Money (`_normalized` in
+    `evals.metrics.reference` reduces the actual call the same way).
+    """
+    quote = case.expected
+    user = {"user": quote.username}
+    calls = [ToolCall(name="get_user_purchase_history", input_parameters=dict(user))]
+    if quote.ticket_required:
+        calls.append(ToolCall(name="issue_refund_ticket", input_parameters=dict(user)))
+    return calls
+
+
+_EXPECTED_TOOLS: dict[str, Callable[[Case], list[ToolCall]]] = {
+    "v0": _expected_tools_v0,
+    "v1": _expected_tools_v1,
+}
 
 
 def expected_tools(case: Case, version: str = "v0") -> list[ToolCall] | None:

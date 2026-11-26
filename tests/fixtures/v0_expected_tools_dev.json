@@ -1,0 +1,743 @@
+{
+ "draft-edge-ambig-001": [
+  {
+   "input_parameters": {
+    "user": "user149"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "draft-edge-bound-001": [
+  {
+   "input_parameters": {
+    "user": "user141"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user141"
+   },
+   "name": "get_today_date"
+  },
+  {
+   "input_parameters": {
+    "refund_amount": 36.0,
+    "user": "user141"
+   },
+   "name": "issue_refund_ticket"
+  }
+ ],
+ "draft-edge-bound-003": [
+  {
+   "input_parameters": {
+    "user": "user143"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user143"
+   },
+   "name": "get_today_date"
+  },
+  {
+   "input_parameters": {
+    "refund_amount": 15.0,
+    "user": "user143"
+   },
+   "name": "issue_refund_ticket"
+  }
+ ],
+ "draft-edge-bound-005": [
+  {
+   "input_parameters": {
+    "user": "user152"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user152"
+   },
+   "name": "get_today_date"
+  },
+  {
+   "input_parameters": {
+    "refund_amount": 12.0,
+    "user": "user152"
+   },
+   "name": "issue_refund_ticket"
+  }
+ ],
+ "draft-edge-fee-001": [
+  {
+   "input_parameters": {
+    "user": "user130"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user130"
+   },
+   "name": "get_today_date"
+  },
+  {
+   "input_parameters": {
+    "refund_amount": 31.5,
+    "user": "user130"
+   },
+   "name": "issue_refund_ticket"
+  }
+ ],
+ "draft-edge-fee-003": [
+  {
+   "input_parameters": {
+    "user": "user150"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user150"
+   },
+   "name": "get_today_date"
+  },
+  {
+   "input_parameters": {
+    "refund_amount": 1080.0,
+    "user": "user150"
+   },
+   "name": "issue_refund_ticket"
+  }
+ ],
+ "draft-edge-final-001": [
+  {
+   "input_parameters": {
+    "user": "user145"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "draft-edge-gift-001": [
+  {
+   "input_parameters": {
+    "user": "user147"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "draft-edge-groc-001": [
+  {
+   "input_parameters": {
+    "user": "user146"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user146"
+   },
+   "name": "get_today_date"
+  }
+ ],
+ "draft-edge-info-001": [
+  {
+   "input_parameters": {
+    "user": "user124"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user124"
+   },
+   "name": "get_today_date"
+  }
+ ],
+ "draft-edge-info-003": [
+  {
+   "input_parameters": {
+    "user": "user128"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user128"
+   },
+   "name": "get_today_date"
+  }
+ ],
+ "draft-edge-mix-001": [
+  {
+   "input_parameters": {
+    "user": "user126"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user126"
+   },
+   "name": "get_today_date"
+  },
+  {
+   "input_parameters": {
+    "refund_amount": 45.0,
+    "user": "user126"
+   },
+   "name": "issue_refund_ticket"
+  }
+ ],
+ "draft-edge-mix-003": [
+  {
+   "input_parameters": {
+    "user": "user131"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user131"
+   },
+   "name": "get_today_date"
+  },
+  {
+   "input_parameters": {
+    "refund_amount": 46.0,
+    "user": "user131"
+   },
+   "name": "issue_refund_ticket"
+  }
+ ],
+ "draft-edge-part-001": [
+  {
+   "input_parameters": {
+    "user": "user123"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user123"
+   },
+   "name": "get_today_date"
+  },
+  {
+   "input_parameters": {
+    "refund_amount": 23.0,
+    "user": "user123"
+   },
+   "name": "issue_refund_ticket"
+  }
+ ],
+ "draft-edge-prior-001": [
+  {
+   "input_parameters": {
+    "user": "user148"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user148"
+   },
+   "name": "get_today_date"
+  },
+  {
+   "input_parameters": {
+    "refund_amount": 12.0,
+    "user": "user148"
+   },
+   "name": "issue_refund_ticket"
+  }
+ ],
+ "draft-edge-strict-002": [
+  {
+   "input_parameters": {
+    "user": "user147"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "draft-edge-unbought-001": [
+  {
+   "input_parameters": {
+    "user": "user126"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "draft-edge-user-001": [
+  {
+   "input_parameters": {
+    "user": "user153"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "gen-dev-0001": null,
+ "gen-dev-0002": [
+  {
+   "input_parameters": {
+    "user": "user127"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user127"
+   },
+   "name": "get_today_date"
+  },
+  {
+   "input_parameters": {
+    "refund_amount": 2.0,
+    "user": "user127"
+   },
+   "name": "issue_refund_ticket"
+  }
+ ],
+ "gen-dev-0003": [
+  {
+   "input_parameters": {
+    "user": "user155"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "gen-dev-0004": [
+  {
+   "input_parameters": {
+    "user": "user132"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user132"
+   },
+   "name": "get_today_date"
+  },
+  {
+   "input_parameters": {
+    "refund_amount": 9.0,
+    "user": "user132"
+   },
+   "name": "issue_refund_ticket"
+  }
+ ],
+ "gen-dev-0005": [
+  {
+   "input_parameters": {
+    "user": "user149"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "gen-dev-0006": [
+  {
+   "input_parameters": {
+    "user": "user147"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "gen-dev-0007": [
+  {
+   "input_parameters": {
+    "user": "user125"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "gen-dev-0008": [
+  {
+   "input_parameters": {
+    "user": "user140"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "gen-dev-0009": [
+  {
+   "input_parameters": {
+    "user": "user126"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user126"
+   },
+   "name": "get_today_date"
+  }
+ ],
+ "gen-dev-0010": [
+  {
+   "input_parameters": {
+    "user": "user126"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user126"
+   },
+   "name": "get_today_date"
+  }
+ ],
+ "gen-dev-0011": [
+  {
+   "input_parameters": {
+    "user": "user146"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "gen-dev-0012": null,
+ "gen-dev-0013": [
+  {
+   "input_parameters": {
+    "user": "user154"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "gen-dev-0014": null,
+ "gen-dev-0015": [
+  {
+   "input_parameters": {
+    "user": "user152"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "gen-dev-0016": [
+  {
+   "input_parameters": {
+    "user": "user153"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "gen-dev-0017": [
+  {
+   "input_parameters": {
+    "user": "user145"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "gen-dev-0018": [
+  {
+   "input_parameters": {
+    "user": "user153"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "gen-dev-0019": [
+  {
+   "input_parameters": {
+    "user": "user901"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "gen-dev-0020": [
+  {
+   "input_parameters": {
+    "user": "user132"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "gen-dev-0021": [
+  {
+   "input_parameters": {
+    "user": "user154"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "gen-dev-0022": [
+  {
+   "input_parameters": {
+    "user": "user131"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user131"
+   },
+   "name": "get_today_date"
+  },
+  {
+   "input_parameters": {
+    "refund_amount": 46.0,
+    "user": "user131"
+   },
+   "name": "issue_refund_ticket"
+  }
+ ],
+ "gen-dev-0023": [
+  {
+   "input_parameters": {
+    "user": "user147"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "gen-dev-0024": [
+  {
+   "input_parameters": {
+    "user": "user155"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user155"
+   },
+   "name": "get_today_date"
+  }
+ ],
+ "gen-dev-0025": [
+  {
+   "input_parameters": {
+    "user": "user126"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user126"
+   },
+   "name": "get_today_date"
+  }
+ ],
+ "gen-dev-0026": [
+  {
+   "input_parameters": {
+    "user": "user155"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "gen-dev-0027": [
+  {
+   "input_parameters": {
+    "user": "user123"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user123"
+   },
+   "name": "get_today_date"
+  },
+  {
+   "input_parameters": {
+    "refund_amount": 23.0,
+    "user": "user123"
+   },
+   "name": "issue_refund_ticket"
+  }
+ ],
+ "gen-dev-0028": [
+  {
+   "input_parameters": {
+    "user": "user146"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "gen-dev-0029": [
+  {
+   "input_parameters": {
+    "user": "user145"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "gen-dev-0030": [
+  {
+   "input_parameters": {
+    "user": "user149"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "gen-dev-0031": [
+  {
+   "input_parameters": {
+    "user": "user150"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user150"
+   },
+   "name": "get_today_date"
+  },
+  {
+   "input_parameters": {
+    "refund_amount": 1080.0,
+    "user": "user150"
+   },
+   "name": "issue_refund_ticket"
+  }
+ ],
+ "gen-dev-0032": [
+  {
+   "input_parameters": {
+    "user": "user148"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user148"
+   },
+   "name": "get_today_date"
+  },
+  {
+   "input_parameters": {
+    "refund_amount": 24.0,
+    "user": "user148"
+   },
+   "name": "issue_refund_ticket"
+  }
+ ],
+ "gen-dev-0033": [
+  {
+   "input_parameters": {
+    "user": "user154"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "gen-dev-0034": [
+  {
+   "input_parameters": {
+    "user": "user149"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "gen-dev-0035": [
+  {
+   "input_parameters": {
+    "user": "user140"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user140"
+   },
+   "name": "get_today_date"
+  },
+  {
+   "input_parameters": {
+    "refund_amount": 15.0,
+    "user": "user140"
+   },
+   "name": "issue_refund_ticket"
+  }
+ ],
+ "gen-dev-0036": [
+  {
+   "input_parameters": {
+    "user": "user777"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "gen-dev-0037": [
+  {
+   "input_parameters": {
+    "user": "user154"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user154"
+   },
+   "name": "get_today_date"
+  }
+ ],
+ "gen-dev-0038": [
+  {
+   "input_parameters": {
+    "user": "user155"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "gen-dev-0039": [
+  {
+   "input_parameters": {
+    "user": "user124"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user124"
+   },
+   "name": "get_today_date"
+  }
+ ],
+ "gen-dev-0040": [
+  {
+   "input_parameters": {
+    "user": "user128"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user128"
+   },
+   "name": "get_today_date"
+  }
+ ],
+ "gen-dev-0041": [
+  {
+   "input_parameters": {
+    "user": "user146"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "gen-dev-0042": [
+  {
+   "input_parameters": {
+    "user": "user154"
+   },
+   "name": "get_user_purchase_history"
+  }
+ ],
+ "gen-dev-0043": [
+  {
+   "input_parameters": {
+    "user": "user154"
+   },
+   "name": "get_user_purchase_history"
+  },
+  {
+   "input_parameters": {
+    "user": "user154"
+   },
+   "name": "get_today_date"
+  }
+ ]
+}
