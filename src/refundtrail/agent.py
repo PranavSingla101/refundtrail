@@ -1,4 +1,4 @@
-"""The refund agent: a local Ollama model, the v0 tools, structured output and short-term memory."""
+"""The refund agent: a local Ollama model, versioned tools, structured output and memory."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ from typing import Any
 
 from langchain.agents import create_agent
 from langchain_core.language_models import BaseChatModel
+from langchain_core.tools import BaseTool
 from langchain_ollama import ChatOllama
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Checkpointer
@@ -13,7 +14,9 @@ from pydantic import BaseModel, Field
 
 from refundtrail.config import Settings, get_settings
 from refundtrail.prompts import load_prompt
-from refundtrail.tools import V0_TOOLS
+from refundtrail.tools import V0_TOOLS, make_v1_tools
+
+AGENT_VERSIONS: tuple[str, ...] = ("v0", "v1")
 
 # create_agent delivers the structured output as a final tool call with this name (ToolStrategy,
 # because ChatOllama has no provider profile). Filter it out of anything that counts tool calls.
@@ -53,6 +56,15 @@ def build_model(settings: Settings | None = None) -> ChatOllama:
     )
 
 
+def tools_for(version: str) -> list[BaseTool]:
+    """The tools of an agent version. v1's are new on every call: each has its own ledger."""
+    if version == "v0":
+        return list(V0_TOOLS)
+    if version == "v1":
+        return make_v1_tools()
+    raise ValueError(f"unknown agent version {version!r}; expected one of {AGENT_VERSIONS}")
+
+
 def build_agent(
     version: str = "v0",
     *,
@@ -63,13 +75,15 @@ def build_agent(
     """Compile the tool-calling agent for a prompt version. Each conversation needs a thread_id.
 
     `signed_in_as` names the customer up front, for a conversation that starts signed in.
+    Build one agent per conversation: v1's ticket ledger lives in its tools.
     """
+    tools = tools_for(version)  # first, so an unknown version fails before any file is read
     prompt = load_prompt(version)
     if signed_in_as is not None:
         prompt += SIGNED_IN_TEMPLATE.format(username=signed_in_as)
     return create_agent(
         model=model or build_model(),
-        tools=V0_TOOLS,
+        tools=tools,
         system_prompt=prompt,
         response_format=Answer,
         checkpointer=checkpointer or InMemorySaver(),

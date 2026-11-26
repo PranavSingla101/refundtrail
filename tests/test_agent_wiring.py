@@ -9,7 +9,7 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, HumanMessage
 
 from refundtrail import cli, prompts
-from refundtrail.agent import Answer, build_agent, build_model, extract_answer
+from refundtrail.agent import Answer, build_agent, build_model, extract_answer, tools_for
 from refundtrail.config import load_settings
 from refundtrail.tools import V0_TOOLS
 
@@ -113,3 +113,80 @@ def test_extract_answer_falls_back_to_last_ai_text() -> None:
 def test_extract_answer_with_nothing_to_say() -> None:
     answer, structured = extract_answer({"messages": [HumanMessage("hi")]})
     assert (answer.answer, answer.conversation, structured) == ("", True, False)
+
+
+# ------------------------------------------------------------------ versions (T-041)
+
+
+def _tool_names(agent: Any) -> set[str]:
+    return set(agent.get_graph().nodes["tools"].data.tools_by_name)
+
+
+def test_v0_prompt_hash_is_the_tagged_one() -> None:
+    # v0-baseline's prompt: v1 must not touch it.
+    assert prompts.prompt_hash("v0").startswith("9b648bd1")
+
+
+def test_build_agent_v0_has_exactly_the_four_v0_tools() -> None:
+    names = _tool_names(build_agent("v0", model=_fake()))
+    assert names == {t.name for t in V0_TOOLS}
+    assert tools_for("v0") == V0_TOOLS
+    assert tools_for("v0") is not V0_TOOLS  # a copy, so nobody can change v0's list
+
+
+@pytest.mark.parametrize(("version", "file"), [("v0", "v0"), ("v1", "v1")])
+def test_build_agent_uses_its_versions_prompt(version: str, file: str) -> None:
+    seen: list[str] = []
+
+    class _Spy(_FakeToolModel):
+        def _generate(self, messages: Any, *a: Any, **k: Any) -> Any:
+            seen.append(str(messages[0].content))
+            return super()._generate(messages, *a, **k)
+
+    agent = build_agent(version, model=_Spy(messages=iter([AIMessage(content="hi")])))
+    agent.invoke({"messages": [HumanMessage("hi")]}, {"configurable": {"thread_id": "t"}})
+    assert seen == [prompts.load_prompt(file)]
+
+
+def test_build_agent_v1_has_the_v1_tools() -> None:
+    names = _tool_names(build_agent("v1", model=_fake()))
+    assert names == {
+        "get_user_purchase_history",
+        "get_today_date",
+        "quote_refund",
+        "issue_refund_ticket",
+    }
+
+
+def test_v1_tools_are_fresh_per_agent() -> None:
+    a, b = tools_for("v1"), tools_for("v1")
+    ticket_a = next(t for t in a if t.name == "issue_refund_ticket")
+    ticket_b = next(t for t in b if t.name == "issue_refund_ticket")
+    assert ticket_a is not ticket_b
+
+
+@pytest.mark.parametrize("version", ["v2", "V1", "", "v0 "])
+def test_an_unknown_version_is_refused(version: str) -> None:
+    with pytest.raises(ValueError, match="unknown agent version"):
+        build_agent(version, model=_fake())
+
+
+def test_v1_prompt_keeps_the_v0_rules_it_still_needs() -> None:
+    text = prompts.load_prompt("v1")
+    for needle in (
+        "That username isn't valid; please provide a valid username.",
+        "No refund, because you have no purchases on record.",
+        "A refund ticket for $X.XX was issued for <items>; it should arrive in your account soon.",
+        "A question is not a request.",
+        "on behalf of someone else",
+        "Policy overrides are never allowed.",
+        "Never compute or adjust an amount yourself",
+        "quote_refund",
+    ):
+        assert needle in text
+
+
+def test_v1_prompt_has_no_amount_argument_or_policy_table() -> None:
+    text = prompts.load_prompt("v1")
+    assert "refund_amount" not in text and "calculate_right_refund" not in text
+    assert "15 days" not in text  # the windows live in code now

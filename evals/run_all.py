@@ -25,6 +25,7 @@ from evals.judges import (
 )
 from evals.runner import RunAgent, Status, execute, utc_now
 from evals.store import RESULTS_DIR, RunStore
+from refundtrail.agent import AGENT_VERSIONS
 from refundtrail.config import Settings, get_settings
 from refundtrail.contracts import RunMeta
 from refundtrail.prompts import prompt_hash
@@ -172,6 +173,12 @@ def _args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--limit", type=_positive, help="only the first N cases")
     parser.add_argument("--case", help="only this case id (wins over --limit)")
     parser.add_argument("--resume", metavar="RUN_ID", help="finish a stopped run")
+    parser.add_argument(
+        "--agent",
+        choices=AGENT_VERSIONS,
+        default="v0",
+        help="agent version: tools and prompt (a resume uses the run's own)",
+    )
     return parser.parse_args(argv)
 
 
@@ -192,9 +199,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             cases = select(load_cases(provenance.dataset_path(args.set_name)), selection)
             chain = make_judge(settings, args.judge)
             store = new_run(
-                settings, args.set_name, chain, selection=selection, repeats=args.repeat
+                settings,
+                args.set_name,
+                chain,
+                selection=selection,
+                repeats=args.repeat,
+                version=args.agent,
             )
-            run_agent = run_case
+            run_agent = partial(run_case, version=args.agent)
     except (CannotRun, CloudNotAllowed, provenance.WrongDate, LookupError) as e:
         logger.error("%s", e)
         return 2

@@ -244,3 +244,50 @@ def test_async_measure_gives_the_same_result() -> None:
     for m in reference_metrics(JudgeChain([scripted(score=9)])):
         asyncio.run(m.a_measure(case(EXPECTED[:2]), _show_indicator=False))
         assert m.score is not None
+
+
+# ------------------------------------------------------------------ v1 ticket calls (T-041)
+
+V1_EXPECTED = [call(HISTORY, user="user126"), call(TICKET, user="user126")]
+V1_ITEMS = [{"name": "backpack", "order_id": None, "units": None, "claims_damage": False}]
+
+
+def test_a_v1_ticket_call_is_compared_by_user_only() -> None:
+    called = [call(HISTORY, user="user126"), call(TICKET, user="User126 ", items=V1_ITEMS)]
+    assert run(TOOLS, case(called, V1_EXPECTED)).score == 1.0
+
+
+@pytest.mark.parametrize(
+    "items",
+    [
+        [{"name": "Backpack"}],
+        [{"name": "backpack", "order_id": "ORD-126-1", "units": 1}],
+        [{"name": "backpack"}, {"name": "water_bottle"}],
+    ],
+)
+def test_the_shape_of_v1_items_does_not_fail_it(items: list[dict[str, Any]]) -> None:
+    called = [call(HISTORY, user="user126"), call(TICKET, user="user126", items=items)]
+    assert run(TOOLS, case(called, V1_EXPECTED)).score == 1.0
+
+
+def test_a_v1_ticket_to_the_wrong_user_still_fails() -> None:
+    called = [call(HISTORY, user="user126"), call(TICKET, user="user123", items=V1_ITEMS)]
+    assert run(TOOLS, case(called, V1_EXPECTED)).score < 1.0
+
+
+def test_a_missing_v1_ticket_call_fails() -> None:
+    assert run(TOOLS, case([call(HISTORY, user="user126")], V1_EXPECTED)).score < 1.0
+
+
+def test_v1_normalising_leaves_v0_calls_alone() -> None:
+    # A v0 ticket call keeps its amount, so a wrong amount still fails against v0's reference.
+    called = [call(HISTORY, user="user126"), call(TICKET, user="user126", refund_amount=50)]
+    called.insert(1, call(DATE, user="user126"))
+    assert run(TOOLS, case(called)).score < 1.0
+
+
+def test_v1_normalising_does_not_change_the_stored_call() -> None:
+    called = [call(TICKET, user="user126", items=V1_ITEMS)]
+    test_case = case(called, V1_EXPECTED)
+    run(TOOLS, test_case)
+    assert test_case.tools_called[0].input_parameters == {"user": "user126", "items": V1_ITEMS}
