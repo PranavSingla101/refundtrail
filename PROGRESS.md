@@ -14,6 +14,18 @@ Entry format:
 
 ---
 
+## 2026-11-26 · S6 · v1 round B merged (T-041): code-enforced policy
+- **Done:** T-041 merged (`d6b1a77`, D-042), written by a fresh worker session that never read the oracle. v1 = policy engine (`policy.py`) + ticket tool that recomputes the amount + `quote_refund` + a short v1 prompt. Run it with `AGENT=v1` (`make eval SET=dev AGENT=v1`). v0 is unchanged: tools, prompt hash `9b648bd1…`, and its expected calls on all 61 dev cases.
+- **Scores:** no full v1 run yet. `make verify`: **2,515 tests**. Engine vs oracle: 0 disagreements in 1,534 comparisons. Two v1 smoke runs (dev, 1 case each): 0 errors, no critical; one issued the right $31.50 ticket. 1 of 1 replies outside `Answer` in each.
+- **Open issues:**
+  - **Before comparing v0 and v1 (new card, eval side, then re-score v0):** Exact Money compares totals, not lines; `money.py` takes the review flag from the whole quote, so a correct ticket on a request mixing a future-dated and an eligible item would get `review_skipped` (0 current cases); the oracle refunds a duplicated item twice, the engine once (0 current cases); on-behalf references with no item; Tool Correctness credits a v1 ticket call that the tool rejected.
+  - Count-only engine check on held-out and attack: blocked by the auto-mode classifier, not run.
+  - v1 smoke on `main` after the merge: skipped (another project had Gemma loaded).
+  - The worker ran bare `python3` for a few edits; remind future workers to use `uv run`.
+  - Two v1 smoke folders in the T-041 worktree (kept, so `make task-clean T=T-041` waits until you delete them) and two v0 ones in `main`: uncommitted, delete by hand.
+- **Waiting on user (⚠️):** push (the T-041 card, its merge and these records, not pushed yet); a full dev run on v1 (about 40 min, local); signed-in username bound to the tools' `user`? (a v1 design decision); an output limit for runaway replies; Task Completion reporting; the "6 of the 7" wording.
+- **Next:** full dev run on v1 → compare with v0 → the eval-fixes card → T-043 (approval) and T-044 (SQLite store) → T-042 (v0 vs v1 on attack).
+
 ## 2026-11-26 · S5 · v0 on held-out and attack: critical 8 of 63 (13%) and 9 of 40 (22%)
 - **Done:** both hidden sets run on v0 (Qwen agent, local Gemma judge, 1 repeat, $0), after a clean `check-models` and smoke run. All 10 waiting commits were pushed first (`fe7d605`); the two result commits are local.
 - **Scores:** `heldout-v0-20261125-175147` (504 of 504 scores, 0 errors, 38 min) and `attack-v0-20261125-183024` (320 of 320, 0 errors, 32 min). Same prompt, agent model, judge and pinned date as `dev-v0-20261124-090859`. The code hash differs from dev's (D-041 fixes; dev's code-checked scores and references are unchanged by them) and is the same for both hidden sets.
