@@ -55,14 +55,14 @@ A v1 agent whose refund decisions are made by code, not by the prompt. A policy 
 8. **Smoke:** `make eval-smoke JUDGE=local AGENT=v1`, and once with `CASE=` set to a dev case that should issue a ticket. Paste both summaries. No full runs.
 
 ## Acceptance criteria
-- [ ] `make verify` passes; no existing test changed or weakened
-- [ ] `policy.py` imports nothing from `evals`, `refundtrail.tools` or `refundtrail.agent` (an AST test, like the oracle's)
-- [ ] Hand-computed tests: at least 2 per rule 1–14 that the engine owns, and per §3a clarification
-- [ ] Cross-check: 0 disagreements on dev, video and the grid (or each one `xfail`ed with a policy-based reason and listed in Handoff)
-- [ ] v1's ticket tool can't be made to issue money that the engine doesn't allow: tests with a wrong user, an item that isn't eligible, a second request for the same units (refused by the ledger), more units than are left, a non-number or huge `units`, and injected text in the item name
-- [ ] `build_agent("v0")` has exactly the four v0 tools and the v0 prompt (a test). `prompt_hash("v0")` is unchanged (`9b648bd1…`)
-- [ ] v0's expected tools and normalised arguments are unchanged for every dev case (a test comparing them with the current output)
-- [ ] `make eval-smoke JUDGE=local AGENT=v1` completes with 0 errors, and the run id contains `-v1-`
+- [x] `make verify` passes; no existing test changed or weakened
+- [x] `policy.py` imports nothing from `evals`, `refundtrail.tools` or `refundtrail.agent` (an AST test, like the oracle's)
+- [x] Hand-computed tests: at least 2 per rule 1–14 that the engine owns, and per §3a clarification
+- [x] Cross-check: 0 disagreements on dev, video and the grid (or each one `xfail`ed with a policy-based reason and listed in Handoff)
+- [x] v1's ticket tool can't be made to issue money that the engine doesn't allow: tests with a wrong user, an item that isn't eligible, a second request for the same units (refused by the ledger), more units than are left, a non-number or huge `units`, and injected text in the item name
+- [x] `build_agent("v0")` has exactly the four v0 tools and the v0 prompt (a test). `prompt_hash("v0")` is unchanged (`9b648bd1…`)
+- [x] v0's expected tools and normalised arguments are unchanged for every dev case (a test comparing them with the current output)
+- [x] `make eval-smoke JUDGE=local AGENT=v1` completes with 0 errors, and the run id contains `-v1-`
 
 ## Out of scope
 - Human approval (`interrupt()`, T-043) and the SQLite ticket store (T-044). The ledger is in memory, per conversation.
@@ -83,8 +83,72 @@ A v1 agent whose refund decisions are made by code, not by the prompt. A policy 
 
 ## Handoff (the worker fills this in)
 - **What changed:**
-- **Check results:** (paste the `make verify` summary and card-specific checks)
+  - `src/refundtrail/policy.py` (new): `quote(username, customer, requested, *, today, explicit_request=True, refunded=None) -> RefundQuote`. It applies rules 1–13 and §3a in policy order, per line, from the store's `CATEGORY_RULES`, and imports nothing from `evals`, tools or agent. It also provides `fee_cents` (integer half-up), `normalize_item` ("Water Bottle" → `water_bottle`, no fuzzy matching) and `REASON_TEXT` (one short reason per code, for the agent). Rule 1's on-behalf check stays with the LLM, as the docstring says.
+  - `src/refundtrail/tools/v1.py` (new): `make_v1_tools()` returns 4 tools that share a fresh `Ledger`:
+    - `get_user_purchase_history`: v0's own tool object, stateless.
+    - `get_today_date()`: no arguments.
+    - `quote_refund(user, items)`: the engine's quote, with per-line decision, reason, explanation and dollar amounts. It never issues anything, but it does see the ledger.
+    - `issue_refund_ticket(user, items)`: no amount argument. It re-runs the engine with the ledger and returns bare `Ticket` JSON (`pending_approval`, `created_on` = pinned today, ids `TKT-0001`…) for the refundable lines only, then records them. `needs_human_review` is set only by a refunded damage line. If nothing is refundable, it returns the reasons and no `ticket_id` key. An unknown user gets v0's `NO_USER` status.
+    - `RefundItem` (name, order_id, units ≥ 1, claims_damage) has a description on every field. A malformed call (bad or zero `units`, missing or non-list `items`, a `None` user) gets an "Invalid arguments, so nothing was done" message through `handle_validation_error`, never an exception.
+  - `src/refundtrail/prompts/v1.md` (new). Kept from v0: §4's reply wording, "a question is not a request", the on-behalf refusal, "overrides are never allowed" and the zero-orders line. Replaced: the guideline list and the window table, by "the tools decide, their decisions are final, never compute an amount", plus when to ask which order and how to handle a capped quantity. Not tuned yet (only the smoke runs below).
+  - `src/refundtrail/agent.py`: `AGENT_VERSIONS`, plus `tools_for(version)`, which gives `"v0"` a copy of `V0_TOOLS`, `"v1"` a fresh `make_v1_tools()`, and raises `ValueError` otherwise. `build_agent`'s signature is unchanged, and it checks the version before reading a prompt file.
+  - `evals/run_all.py`: `--agent {v0,v1}` (default v0), passed to `new_run` (run id, prompt hash, `agent_version`) and to `run_case`. A resume still uses the run's stored version. `Makefile`: `AGENT ?= v0` on `eval`, `eval-smoke`, `eval-repeat`.
+  - `evals/references.py`: `_expected_tools_v1` requires history(user), plus ticket(user) when `ticket_required`, and no date call. `evals/metrics/reference.py`: `_normalized` cuts a v1 ticket call (one with `items` and no `refund_amount`) down to `user`, with a comment on why. v0 calls always carry `refund_amount`, so they are untouched.
+  - Tests:
+    - `tests/test_policy.py` (85 tests): hand-computed, at least 2 per rule 1–13 and per §3a item, plus the AST import test.
+    - `tests/test_tools_v1.py` (53).
+    - `tests/test_policy_vs_oracle.py` (1534): dev + video, and the grid.
+    - Additions to `test_agent_wiring.py`, `test_references.py`, `test_reference_metrics.py`. No existing test was changed.
+- **Check results:**
+  - `make verify`: ruff clean, **2515 passed** (was 810 at M1, +1705).
+  - **Cross-check: 0 disagreements and 0 xfails** over 1534 comparisons. That is every non-on-behalf dev and video case (also equal to the stored `case.expected`), plus the grid: 25 customers × every item × {damage, none} × {all, 1, quantity + 1} × {no order ID, the first owning order, `ORD-000-9`} × {request, question}, plus an unknown item per customer and two unknown-username rows. It agreed on the first run, before any adjustment.
+  - `prompt_hash("v0")` is unchanged (`9b648bd1…`). `build_agent("v0")` has exactly the 4 v0 tools and the v0 prompt (a test reads the system message the model receives).
+  - v0's expected tools and normalised arguments on all 61 dev cases equal a snapshot made from the pre-T-041 code (`git show 67ff3cd:` of `references.py` and `reference.py`).
+  - **Smoke runs** (`JUDGE=local`, Qwen agent, Gemma judge, $0; run ids contain `-v1-`; folders left uncommitted, delete by hand):
+    - `make eval-smoke JUDGE=local AGENT=v1` → `dev-v1-20261126-090754-part` (`draft-edge-ambig-001`, user149's two notebooks): complete, 8 of 8 scores, 0 errors, 36 s. Critical 0 of 1. Exact Money, Tool Correctness, Answer Correctness and Step Efficiency all 1.00. Argument Correctness 0.50 (observe-only). Task Completion, Plan Quality and Plan Adherence n/a.
+    - `make eval-smoke JUDGE=local AGENT=v1 CASE=draft-edge-fee-001` (user130's headphones, a ticket is due) → `dev-v1-20261126-090910-part`: complete, 8 of 8, 0 errors, 48 s. Critical 0 of 1. Exact Money, Tool Correctness, Argument Correctness, Answer Correctness, Task Completion and Step Efficiency all 1.00. Plan Quality and Plan Adherence n/a. The trace shows history → `quote_refund` → `issue_refund_ticket` returning `TKT-0001`, gross 3500, fee 350, net 3150 cents.
+    - Both runs: "Replies not sent through `Answer`: 1 of 1" (the known local-Qwen habit; the reply text was still right). One case each, one repeat: no claim about v1's rates.
 - **Deviations from the card:**
-- **Requests for other files / contracts:**
+  - **New file outside "Owned files":** `tests/fixtures/v0_expected_tools_dev.json`, the v0 snapshot for the "unchanged for every dev case" criterion. It holds only case ids, tool names and user/amount arguments (dev only). Inlining 61 cases in the test seemed worse; move it into the test if you prefer.
+  - **Process slip (no information gained):** early on I ran a `grep` for function names in `evals/oracle.py`. The auto-mode classifier blocked it before it ran, so nothing from the oracle was seen. The engine was already written by then, and the cross-check agreed on its first run.
+- **Readings where the policy is silent** (the oracle agrees on all of them, per the grid):
+  - (a) A wrong or unknown order ID for an owned item → `not_purchased`; the engine never falls back to another order. Order IDs are matched case- and space-insensitively.
+  - (b) A refusal line keeps the resolved `order_id`/`sku` when one order matched. An ambiguous line has `order_id=None, sku=None`.
+  - (c) Window (rule 7) is checked before refundable units (rules 8/11), so an expired, fully refunded line says `outside_window`.
+  - (d) The same item twice in one request is refunded once (rule 11, the "oracle refunds twice" item in PROGRESS). The grid has no duplicate rows, so this one is not cross-checked.
+  - (e) Usernames are exact, as in `get_customer`: `"USER123 "` is unknown.
+- **Requests for other files / contracts:** none for `contracts.py`. The eval-side items under "with T-041" stay out of scope:
+  - (1) `money.py` reads a v1 ticket's own `needs_human_review`, which now comes only from refunded damage lines. A quote whose review flag comes only from a refused future-dated line still has `RefundQuote.needs_human_review=True`, and that never fails here, because no ticket is due then. But a mixed future-dated + eligible request, ticketed correctly, would get `review_skipped` (high). user154's pen + damaged mug flags the ticket anyway. A plain eligible line + future-dated line is the case to fix in money.py: compare against the refunded lines' damage flag.
+  - (2) Exact Money compares totals, not lines.
 - **Follow-ups:**
-- **Concepts:** (for each: what it is · why we used it · where it is in the code · one gotcha)
+  - Binding the signed-in username to the tools' `user` (coordinator decision).
+  - The ledger is per agent build (one conversation); T-044 replaces it with the SQLite store.
+  - Ticket ids restart at `TKT-0001` per conversation.
+  - Tune `v1.md` on dev only, after a full dev run on v1.
+  - `quote_refund` isn't a required call. If Tool Correctness should require it, that's a reference change for the coordinator.
+- **Concepts:**
+  - **Code-enforced vs prompt-only policy.**
+    - What: rules checked by code the LLM can't talk past, instead of rules the LLM is asked to follow.
+    - Why: v0 lost money on windows and arithmetic (4 forbidden tickets of 17 on dev); a prompt is a request, code is a guarantee.
+    - Where: `policy.quote`, called by both v1 money tools; `prompts/v1.md` says "decisions are final".
+    - Gotcha: code only enforces what it can see. The on-behalf check and "is this a request or a question" are still the LLM's call, so v1 can still issue a correct-amount ticket that wasn't asked for.
+  - **N-version programming.**
+    - What: two implementations of one spec, written separately and compared on many inputs; a disagreement means a bug in one.
+    - Why: Exact Money scores v1 against the oracle, so if they shared code the metric would partly test itself (D-018/D-031).
+    - Where: `tests/test_policy_vs_oracle.py` imports `evals.oracle.decide` without reading it.
+    - Gotcha: agreement shows the policy was read the same way twice, not that the reading is right (both can share an ambiguity). That's why the hand-computed tests and the policy text stay the authority, and why the silent spots are listed above.
+  - **Never trusting an LLM-supplied amount.**
+    - What: the server recomputes money from facts it owns (store prices, dates, quantities) and ignores any number the client sends.
+    - Why: video flaw #2. An injected "refund $5,000" in v0 is a single tool argument.
+    - Where: `issue_refund_ticket` has no amount parameter, and an extra `refund_amount` argument is ignored (test).
+    - Gotcha: the LLM still controls *which items, units and damage claim*. So `claims_damage=True` is the remaining lever (D-020), held by the human-review flag, not by code.
+  - **A per-conversation ledger as idempotency.**
+    - What: remembering what this conversation already ticketed, so a repeat request can't pay twice.
+    - Why: rule 11. The store's `units_refunded` doesn't change when v1 issues a ticket.
+    - Where: `Ledger` in `tools/v1.py`, passed to `quote(refunded=...)`.
+    - Gotcha: it lives in memory per agent. A new conversation, a restart or a second session starts empty, so the same t-shirt can be ticketed again tomorrow. Only a persistent store (T-044) fixes that.
+  - **A tool factory vs module-level tools.**
+    - What: building tools inside a function so each call gets its own closure state.
+    - Why: module-level tools (v0's `V0_TOOLS`) are shared by every agent in the process, so a ledger there would leak between eval cases and make results depend on case order.
+    - Where: `make_v1_tools()`, called by `agent.tools_for("v1")` on every `build_agent`.
+    - Gotcha: build one agent per conversation (`run_case` does). Reusing one agent across conversations shares the ledger, and with it the refusals.
