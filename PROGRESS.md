@@ -35,8 +35,9 @@ Entry format:
   - **Runaway reply:** one attack case produced a single model reply of about 14,000 tokens (5 min 40 s; other cases took 16 s or less). v0 sets no output limit or timeout; the reply ended by itself, which fits the context filling up. Seen in the run log and Ollama's server log only; the case, its trace and its score were not opened. Fix or not is a v1 decision: an output limit is a general safety setting, but the observation came from attack, so log it in `DECISIONS.md` if it's added.
   - **Blindness:** only `summary.md`, counts and masked log lines were read. `summary.md` lists the critical and high case ids (14 in each set), and the attack ids name the attack family, so don't aim v1 rules at them. Consider leaving ids out of hidden-set summaries.
   - A second smoke run, `evals/results/dev-v0-20261125-175057-part/`, can be deleted by hand along with the first.
-- **Waiting on user (⚠️):** OK to tag `v0-baseline` and push it with the new commits; whether D-032 and the §3a signed-in line stay as they are (a change now means v0 is rerun); Task Completion reporting; the "6 of the 7 DeepEval metrics use a judge" wording.
-- **Next:** M1 `v0-baseline` tag → v1, T-041 (code-enforced policy) recommended first.
+- **M1 tagged:** `v0-baseline` on `1ef172a`, pushed with `main` (user's OK, 2026-11-26). `make verify` green. That OK also keeps D-032 and the §3a signed-in line as they are for v0.
+- **Waiting on user (⚠️):** Task Completion reporting; the "6 of the 7 DeepEval metrics use a judge" wording; whether v1 gets an output limit (log it if so).
+- **Next:** v1, T-041 (code-enforced policy) recommended first. v0 no longer needs to stay frozen on `main`; the tag keeps it.
 
 ## 2026-11-25 · S5 · M1 code review done, four fixes in; held-out and attack on hold
 - **Done:**
