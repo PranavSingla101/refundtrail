@@ -24,5 +24,6 @@ Only the **coordinator** edits this file. Statuses: `draft` → `ready` (card wr
 | T-034 | Local Gemma judge, two-phase runs, no unpaid cloud calls | 3 | Claude (coordinator) | merged | `task/T-034` | S5 · 31 tests (707 total), 32/32 mutants caught after one added test; 3-case real run, never both models loaded; D-038 · Task Completion on "which order?" replies settled: n/a (D-039, T-035) |
 | T-035 | Task Completion n/a when the right reply only asks "which order?" | 3 | Claude (coordinator) | merged | `task/T-035` | S5 · 24 tests (731 total), 8/8 mutants caught; 2 affected dev cases run for real; D-039 |
 | T-033 | `compare` report | 3 | Claude (coordinator) | merged | `task/T-033` | S5 · 69 tests (800 total), 48/48 mutants caught after three added tests; not run on real runs yet (none exist); D-040 |
+| T-041 | v1 round B: code-enforced policy | 4 | Claude Code worker (fresh session, D-031) | ready | `task/T-041` · `../refundtrail-wt/T-041` | S6 · engine + recomputing ticket tool + v1 prompt + `AGENT=v1`; the worker must not read the oracle or the hidden sets |
 
 Later cards (T-020…T-055) are listed in `PLAN.md`; they get added here when written.
