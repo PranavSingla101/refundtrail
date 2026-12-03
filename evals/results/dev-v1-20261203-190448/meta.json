@@ -1,0 +1,38 @@
+{
+  "run_id": "dev-v1-20261203-190448",
+  "set_name": "dev",
+  "git_sha": "782a4fd761465d872d2100513509c43128eeb53d",
+  "prompt_hash": "cebfaaca0c2d81c8fdcb46f4e9166fc3ebdbc572d13392d439c34c5117fff768",
+  "agent_model": "qwen3.6-35b-iq3:latest",
+  "agent_model_digest": "98f05dc466332b10f56d002db2e62c2b090c6d85639b1823dd550ca5dff41d8d",
+  "judges": [
+    {
+      "model": "gemma4-26b-iq4:latest",
+      "role": "local"
+    }
+  ],
+  "versions": {
+    "python": "3.12.13",
+    "deepeval": "4.3.2",
+    "langchain": "1.4.8",
+    "langchain-ollama": "1.1.0",
+    "langgraph": "1.2.19",
+    "ollama": "0.6.3",
+    "pydantic": "2.14.2",
+    "agent_version": "v1",
+    "selection": "all",
+    "dataset_sha256": "4da5ecb89197358112384b5eae108409609c271cd6dece93185bb9c036ee77cb",
+    "code_sha256": "de2487ce56ff5c9af067dbc1360a2dc2a466e47a9298a49a4f22a4efd3c7c567",
+    "judge_digests": "gemma4-26b-iq4:latest@5918a78562ec5be63d71fe9f7e0040422f8c4ade5b50c7131ef565a3988fa1f0",
+    "git_dirty": "false",
+    "signed_in_line": "\n# Signed-in customer\nThe customer is signed in as {username}. That is their username, so don't ask for it.\n"
+  },
+  "pinned_today": "2026-10-16",
+  "seed": 7,
+  "repeats": 1,
+  "started_at": "2026-12-03T19:04:48.684743Z",
+  "finished_at": "2026-12-03T19:36:08.971143Z",
+  "cloud_tokens": 0,
+  "duration_s": 1880.2,
+  "status": "complete"
+}
