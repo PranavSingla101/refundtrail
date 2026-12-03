@@ -25,5 +25,6 @@ Only the **coordinator** edits this file. Statuses: `draft` → `ready` (card wr
 | T-035 | Task Completion n/a when the right reply only asks "which order?" | 3 | Claude (coordinator) | merged | `task/T-035` | S5 · 24 tests (731 total), 8/8 mutants caught; 2 affected dev cases run for real; D-039 |
 | T-033 | `compare` report | 3 | Claude (coordinator) | merged | `task/T-033` | S5 · 69 tests (800 total), 48/48 mutants caught after three added tests; not run on real runs yet (none exist); D-040 |
 | T-041 | v1 round B: code-enforced policy | 4 | Claude Code worker (fresh session, D-031) | merged | `task/T-041` | S6 · 1,705 new tests (2,515 total); engine = oracle on 1,534 comparisons, first run; v0 unchanged (snapshot); 2 v1 smoke runs, 0 errors; D-042 |
+| T-045 | v1 round C: issue on an explicit request, ticket exactly the quote | 4 | Claude Code worker (fresh session) | ready | `task/T-045` · `../refundtrail-wt/T-045` | S6 · fixes the 15 high money failures of `dev-v1-20261203-190448` (13 asked to confirm, 2 lost the damage flag) |
 
 Later cards (T-020…T-055) are listed in `PLAN.md`; they get added here when written.
