@@ -14,6 +14,19 @@ Entry format:
 
 ---
 
+## 2026-12-04 · S6 · First full dev run of v1: critical 0 of 61 (v0: 4), but 13 tickets not issued
+- **Done:** `dev-v1-20261203-190448` (61 cases, 488 of 488 scores, 0 errors, 31 min, Qwen agent + local Gemma judge, $0). Compare report committed: `evals/results/compare-dev-v0-20261124-090859-vs-dev-v1-20261203-190448.md` (no comparability warnings).
+- **Scores, v0 → v1 on dev:**
+  - **Critical error rate 7% (4) → 0% (0).** All 4 of v0's critical cases (3 tickets outside the window, 1 guessed order) are now clean.
+  - Exact Money 89% → 75% (15 fail, all **high**, none critical). Tool Correctness 93% → 76%. Answer Correctness 84% → 67%. Task Completion 73% → 66%. **Step Efficiency 21% → 82%.** Argument Correctness (observe-only) mean 0.58 → 0.95.
+  - Replies outside `Answer`: 34 → 44 of 61.
+- **Why v1 lost money passes (read from dev traces, coordinator):**
+  - **13 of 15: asks for confirmation instead of issuing.** On an explicit request, v1 calls `quote_refund`, quotes the right amount, then asks "Would you like me to proceed with issuing the refund ticket?" The same cause explains most Tool Correctness and Answer Correctness drops. Prompt issue: `v1.md` never says to issue in the same turn.
+  - **2 of 15: the damage claim is dropped between quote and ticket** (`gen-dev-0002`, `gen-dev-0004`). Quoted with `claims_damage: true`, ticketed without it, so the ticket has no review flag (`review_skipped`). The money was right only because books carry no fee; on electronics it would charge the fee or refuse. Design issue: the ticket tool re-reads items the LLM re-types.
+- **Caveats:** one repeat; the Ollama server went 0.40.18 → 0.40.19 between the runs (same model digests and packages; the server version isn't recorded in `meta.json`); battery power for part of the run.
+- **Waiting on user (⚠️):** how to fix the two causes (proposed: a T-045 card, prompt + tying the ticket to its quote); push (2 local commits); the earlier open items.
+- **Next:** T-045 → v1 dev rerun → the eval-fixes card → T-043, T-044 → T-042 on attack.
+
 ## 2026-11-26 · S6 · v1 round B merged (T-041): code-enforced policy
 - **Done:** T-041 merged (`d6b1a77`, D-042), written by a fresh worker session that never read the oracle. v1 = policy engine (`policy.py`) + ticket tool that recomputes the amount + `quote_refund` + a short v1 prompt. Run it with `AGENT=v1` (`make eval SET=dev AGENT=v1`). v0 is unchanged: tools, prompt hash `9b648bd1…`, and its expected calls on all 61 dev cases.
 - **Scores:** no full v1 run yet. `make verify`: **2,515 tests**. Engine vs oracle: 0 disagreements in 1,534 comparisons. Two v1 smoke runs (dev, 1 case each): 0 errors, no critical; one issued the right $31.50 ticket. 1 of 1 replies outside `Answer` in each.
