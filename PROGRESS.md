@@ -14,6 +14,21 @@ Entry format:
 
 ---
 
+## 2026-12-11 · S7 · T-056 merged; v0 dev rescored under D-045 (like-for-like v0 vs v1 on dev)
+- **Done:** T-056 merged (`891aeb8`, slim runs: `CASES=`, `FAILED_FROM=`, `NO_JUDGE=1`). Re-scored `dev-v0-20261124-090859` with local Gemma under `D-045`: `dev-v0-20261124-090859-rescore-gemma4-26b-iq4-latest-20261210-214454` (61 cases, 488/488 scores, 0 errors, 33 min, $0). Committed compare report vs `dev-v1-20261210-184304` (no comparability warnings).
+- **Scores (v0 rescored → v1 on dev, like-for-like under D-045):**
+  - Critical error rate: `7% (4/61)` → **`0% (0/61)`** (high `3` → **`0`**)
+  - Exact Money: `89% (54/61)` → **`100% (61/61)`** (`+11 pts`)
+  - Tool Correctness: `93% (54/58)` → **`100% (58/58)`** (`+7 pts`)
+  - Answer Correctness: `85% (52/61)` → **`95% (58/61)`** (`+10 pts`; rescore lifted v0 from 84% → 85%)
+  - Task Completion: `71% (40/56)` → **`71% (40/56)`** (`+0 pts`; mean `0.78` → `0.78`)
+  - Step Efficiency: `21% (13/61)` → **`84% (51/61)`** (`+62 pts`)
+  - Argument Correctness (observe-only): mean `0.59` → **`0.95`**
+  - Conclusion: with `D-045` applied to both runs, v1 eliminates all critical/high money errors (`7% → 0%`), reaches `100%` Exact Money and Tool Correctness, improves Answer Correctness (`+10 pts`) and Step Efficiency (`+62 pts`), and holds Task Completion flat (`71%`, dominated by correct refusals). Medium pass→fail flips: `draft-edge-groc-001` & `gen-dev-0040` (Answer Correctness) and 4 Task Completion cases.
+- **Open issues:** as in S6 (plus old merged worktrees `T-041`, `T-043`–`T-047`, `T-054` still to clean).
+- **Waiting on user (⚠️):** go-ahead before T-042 eval runs (`make rescore RUN=attack-v0-20261125-183024 JUDGE=local`, then `make eval SET=attack AGENT=v1 JUDGE=local`); push of local commits.
+- **Next, in order:** T-042 (rescore `attack-v0-20261125-183024`, run attack v1, report) → M2 tag `v1` → T-050 on the ~15 failed or flipped cases → T-051 → T-052 → T-053 → T-055 → M3.
+
 ## 2026-12-11 · S7 · Handover: coordinator moves to Antigravity; slimmer eval runs (D-048)
 - **Done:** D-048 (slimmer runs: subsets while iterating, full dev only at milestones, rescore instead of re-run). T-056 card written (draft, not assigned). Pushed `d881ae7`. GEMINI.md now has coordinator notes, since the user continues in Antigravity.
 - **Scores:** unchanged; latest is `dev-v1-20261210-184304` (see S6).
