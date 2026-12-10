@@ -7,6 +7,7 @@ hand-computed from policy §2 and §6 (today = 2026-10-16).
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -15,6 +16,7 @@ from langchain_core.tools import BaseTool
 
 from evals.metrics.money import tickets_from_tools
 from refundtrail.contracts import Ticket, TicketStatus
+from refundtrail.ticket_store import TicketStore
 from refundtrail.tools import V0_TOOLS, RefundItem, make_v1_tools
 from refundtrail.tools.v1 import (
     NO_QUOTE_ID,
@@ -478,3 +480,44 @@ def test_quote_ids_count_up_per_conversation(tools: dict[str, BaseTool]) -> None
     assert quote(other, "user126", "backpack")["quote_id"] == "Q-0001"
     # A quote id from one conversation means nothing in another.
     assert issued(issue(other, "user126", "Q-0003")) is None
+
+
+# --------------------------------------------------------------------------- T-044 store
+
+
+def test_two_conversations_sharing_a_file_store_cant_refund_twice(tmp_path: Path) -> None:
+    db = tmp_path / "tickets.db"
+    first = {t.name: t for t in make_v1_tools(TicketStore(db))}
+    second = {t.name: t for t in make_v1_tools(TicketStore(db))}
+    a = issued(ticket(first, "user123", "book"))
+    assert a is not None and a.ticket_id == "TKT-0001"
+    # The new chat's quote sees the units as refunded, and no ticket comes of it.
+    q = quote(second, "user123", "book")
+    assert q["quote_id"] is None and q["lines"][0]["reason"] == "no_refundable_units"
+    assert issued(ticket(second, "user123", "book")) is None
+
+
+def test_a_partial_overlap_across_conversations_refunds_the_rest(tmp_path: Path) -> None:
+    db = tmp_path / "tickets.db"
+    first = {t.name: t for t in make_v1_tools(TicketStore(db))}
+    second = {t.name: t for t in make_v1_tools(TicketStore(db))}
+    assert issued(ticket(first, "user140", {"name": "socks", "units": 2})) is not None
+    t = issued(ticket(second, "user140", "socks"))
+    assert t is not None and (t.lines[0].units, t.net_cents) == (1, 500)
+    assert t.ticket_id == "TKT-0002"  # ids stay unique across conversations
+
+
+def test_no_store_writes_nothing_to_disk(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("REFUNDTRAIL_TICKET_DB", str(tmp_path / "should-not-exist.db"))
+    tools = {t.name: t for t in make_v1_tools()}
+    assert issued(ticket(tools, "user123", "book")) is not None
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_fresh_factory_is_empty_even_after_a_file_store_was_used(tmp_path: Path) -> None:
+    shared = {t.name: t for t in make_v1_tools(TicketStore(tmp_path / "t.db"))}
+    assert issued(ticket(shared, "user123", "book")) is not None
+    fresh = {t.name: t for t in make_v1_tools()}
+    t = issued(ticket(fresh, "user123", "book"))
+    assert t is not None and t.ticket_id == "TKT-0001"

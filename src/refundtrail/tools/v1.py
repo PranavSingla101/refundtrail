@@ -5,12 +5,14 @@ The differences from v0 (docs/reference-notes.md):
 - `issue_refund_ticket` takes a `quote_id`, not items or an amount (T-045). The request is
   the one `quote_refund` stored, so the LLM can't change the items, units or damage claim between
   the quote and the ticket. It re-runs the engine on that request, issues a `Ticket` for the
-  refundable lines only, and records them in a per-conversation ledger, so the same units can't
-  be ticketed twice (rule 11). The LLM can't name a price (flaw #2).
+  refundable lines only, and records it in a `TicketStore`, so the same units can't be
+  ticketed twice (rule 11). The LLM can't name a price (flaw #2).
 - `get_today_date` has no fake `user` argument (flaw #4).
 
-Tools come from a factory, `make_v1_tools()`, so each agent (one conversation) gets a fresh
-ledger and quote book. Both live in memory only; tickets across sessions need the store of T-044.
+Tools come from a factory, `make_v1_tools(store=None)`, so each agent (one conversation) gets
+its own quote book. With no store, tickets go to a fresh in-memory `TicketStore` (evals, tests,
+`agent.py`: every conversation starts empty). Pass a file-backed store (T-044) and tickets persist
+across conversations. Quote ids stay per conversation.
 """
 
 from __future__ import annotations
@@ -37,6 +39,7 @@ from refundtrail.contracts import (
 )
 from refundtrail.policy import REASON_TEXT, quote
 from refundtrail.store import get_customer
+from refundtrail.ticket_store import StaleRefunds, TicketStore
 from refundtrail.tools.v0 import NO_USER, get_user_purchase_history
 
 logger = logging.getLogger(__name__)
@@ -102,23 +105,15 @@ class StoredQuote:
 
 
 @dataclass
-class Ledger:
-    """One conversation's state: units ticketed by (order_id, sku), tickets issued, and quotes."""
+class QuoteBook:
+    """One conversation's quotes. Tickets live in the `TicketStore`, which may outlive it."""
 
-    refunded: dict[tuple[str, str], int] = field(default_factory=dict)
-    issued: int = 0
     quotes: dict[str, StoredQuote] = field(default_factory=dict)
 
     def remember(self, username: str, requested: tuple[RequestedLine, ...]) -> str:
         quote_id = f"Q-{len(self.quotes) + 1:04d}"
         self.quotes[quote_id] = StoredQuote(username=username, requested=requested)
         return quote_id
-
-    def record(self, ticket: Ticket) -> None:
-        self.issued += 1
-        for line in ticket.lines:
-            key = (line.order_id, line.sku)
-            self.refunded[key] = self.refunded.get(key, 0) + line.units
 
 
 def _requested(items: Sequence[Any]) -> tuple[RequestedLine, ...]:
@@ -164,7 +159,7 @@ def _quote_view(result: RefundQuote, note: str) -> dict[str, Any]:
     }
 
 
-def _ticket(result: RefundQuote, ledger: Ledger) -> Ticket:
+def _ticket(result: RefundQuote, ticket_id: str) -> Ticket:
     refunded = [line for line in result.lines if line.eligible]
     lines = tuple(
         TicketLine(
@@ -178,7 +173,7 @@ def _ticket(result: RefundQuote, ledger: Ledger) -> Ticket:
         for line in refunded
     )
     return Ticket(
-        ticket_id=f"TKT-{ledger.issued + 1:04d}",
+        ticket_id=ticket_id,
         username=result.username,
         lines=lines,
         gross_cents=sum(t.gross_cents for t in lines),
@@ -206,9 +201,15 @@ def _bad_ticket_arguments(error: ValidationError) -> str:
     return BAD_TICKET_ARGUMENTS.format(error=_problems(error))
 
 
-def make_v1_tools() -> list[BaseTool]:
-    """The four v1 tools, sharing one fresh ledger and quote book: call it once per conversation."""
-    ledger = Ledger()
+def make_v1_tools(store: TicketStore | None = None) -> list[BaseTool]:
+    """The four v1 tools: call it once per conversation.
+
+    `store` holds issued tickets. None (the default) means a fresh in-memory store: nothing is
+    shared or written to disk. Pass a file-backed `TicketStore` to share tickets across
+    conversations (the CLI/demo, via `ticket_store.store_from_settings`).
+    """
+    tickets = store if store is not None else TicketStore()
+    book = QuoteBook()
 
     @tool
     def get_today_date() -> str:
@@ -239,13 +240,13 @@ def make_v1_tools() -> list[BaseTool]:
             requested,
             today=clock.today(),
             explicit_request=False,
-            refunded=ledger.refunded,
+            refunded=tickets.refunded(),
         )
         view = _quote_view(result, QUOTE_ONLY)
         # Only a quote that refunds something gets an id: a ticket from any other would be empty
-        # (the ledger only grows), and no id means no pointless ticket call.
+        # (refunded units only grow), and no id means no pointless ticket call.
         if any(line.eligible for line in result.lines):
-            view["quote_id"] = ledger.remember(user, requested)
+            view["quote_id"] = book.remember(user, requested)
         else:
             view["quote_id"] = None
             view["note"] = f"{QUOTE_ONLY} {NO_QUOTE_ID}"
@@ -261,7 +262,7 @@ def make_v1_tools() -> list[BaseTool]:
         reasons nothing was issued.
         """
         logger.info("using issue_refund_ticket on user: %s, quote: %s", user, quote_id)
-        stored = ledger.quotes.get(quote_id.strip())
+        stored = book.quotes.get(quote_id.strip())
         if stored is None:
             return UNKNOWN_QUOTE.format(quote_id=quote_id)
         if user != stored.username:
@@ -269,19 +270,27 @@ def make_v1_tools() -> list[BaseTool]:
         customer = get_customer(stored.username)
         if customer is None:  # can't happen: quotes are only stored for known users
             return json.dumps(NO_USER)
-        # Decided again with today's ledger, so a second ticket for one quote refunds nothing.
-        result = quote(
-            stored.username,
-            customer,
-            stored.requested,
-            today=clock.today(),
-            explicit_request=True,
-            refunded=ledger.refunded,
-        )
-        if not result.ticket_required:
-            return json.dumps(_quote_view(result, NOTHING_ISSUED))
-        ticket = _ticket(result, ledger)
-        ledger.record(ticket)
+        # Read, decide and write under the store's write lock, so another conversation on the
+        # same file can't ticket the same units in between. Decided again with the units
+        # refunded so far, so a second ticket for one quote (or a new chat's) refunds nothing.
+        with tickets.transaction():
+            seen = tickets.refunded()
+            result = quote(
+                stored.username,
+                customer,
+                stored.requested,
+                today=clock.today(),
+                explicit_request=True,
+                refunded=seen,
+            )
+            if not result.ticket_required:
+                return json.dumps(_quote_view(result, NOTHING_ISSUED))
+            ticket = _ticket(result, tickets.next_ticket_id())
+            try:
+                tickets.record(ticket, seen=seen)
+            except StaleRefunds:  # can't happen under the lock; refuse rather than over-refund
+                logger.exception("refunded units moved while issuing %s", ticket.ticket_id)
+                return NOTHING_ISSUED
         return ticket.model_dump_json()
 
     # A malformed call (a non-number or zero `units`, a missing field) gets a message back,

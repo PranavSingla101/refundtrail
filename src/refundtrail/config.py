@@ -11,6 +11,7 @@ import os
 from collections.abc import Callable, Mapping
 from datetime import date
 from functools import cache
+from pathlib import Path
 
 from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict
@@ -35,6 +36,9 @@ class Settings(BaseModel):
     eval_max_cloud_tokens_per_run: int = 2_000_000
     # A switch, not a meter: at 0 no cloud model is called. It doesn't add up what a run costs.
     eval_budget_usd: float = 0.0
+    # Where v1 keeps issued tickets across conversations (CLI/demo only). None = in memory,
+    # nothing on disk; evals never read it, so each case starts from an empty store.
+    ticket_db: Path | None = None
 
 
 def _get(env: Mapping[str, str], name: str) -> str | None:
@@ -92,6 +96,7 @@ _FIELDS: dict[str, tuple[str, Callable[[str, str], object]]] = {
         lambda n, v: _parse_int(n, v, minimum=0),
     ),
     "EVAL_BUDGET_USD": ("eval_budget_usd", _parse_float),
+    "REFUNDTRAIL_TICKET_DB": ("ticket_db", lambda _n, v: Path(v).expanduser()),
 }
 
 
