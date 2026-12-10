@@ -27,8 +27,9 @@ Only the **coordinator** edits this file. Statuses: `draft` → `ready` (card wr
 | T-041 | v1 round B: code-enforced policy | 4 | Claude Code worker (fresh session, D-031) | merged | `task/T-041` | S6 · 1,705 new tests (2,515 total); engine = oracle on 1,534 comparisons, first run; v0 unchanged (snapshot); 2 v1 smoke runs, 0 errors; D-042 |
 | T-045 | v1 round C: issue on an explicit request, ticket exactly the quote | 4 | Claude Code worker (fresh session) | merged | `task/T-045` | S6 · tickets name a `quote_id`, no items; prompt issues in the same turn; 28 new tests (2,543 total); 4 dev smoke cases right, incl. no ticket on a question; D-043 |
 | T-046 | Eval-side fixes before comparing v0 and v1 | 4 | Claude Code worker (fresh session) | ready | `task/T-046` | S6 · 6 scoring gaps from PROGRESS; offline before/after on both dev runs |
-| T-044 | SQLite ticket store, idempotent across sessions | 4 | Claude Code worker (fresh session) | ready | `task/T-044` | S6 · owns `tools/v1.py` + new `ticket_store.py`; default stays in-memory |
+| T-044 | SQLite ticket store, idempotent across sessions | 4 | Claude Code worker (fresh session) | merged | `task/T-044` | S6 · owns `tools/v1.py` + new `ticket_store.py`; default stays in-memory |
 | T-043 | Human approval before a v1 ticket | 4 | Claude Code worker (fresh session) | ready | `task/T-043` | S6 · owns `agent.py`, `cli.py`, `evals/agent_run.py`; evals auto-approve |
-| T-054 | GitHub Actions: `make verify` on push | 5 | Claude Code worker | ready | `task/T-054` | S6 (pulled forward) · no push until the user's OK |
+| T-054 | GitHub Actions: `make verify` on push | 5 | Claude Code worker | merged | `task/T-054` | S6 (pulled forward) · no push until the user's OK |
+| T-047 | v1 round D: request vs question by sentence form | 4 | Claude Code worker (fresh session) | ready | `task/T-047` | S6 · from the analyst on `dev-v1-20261210-172942`: all 4 money failures; owns `prompts/v1.md` only |
 
 Later cards (T-020…T-055) are listed in `PLAN.md`; they get added here when written.
