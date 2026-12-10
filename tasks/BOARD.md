@@ -32,5 +32,6 @@ Only the **coordinator** edits this file. Statuses: `draft` → `ready` (card wr
 | T-054 | GitHub Actions: `make verify` on push | 5 | Claude Code worker | merged | `task/T-054` | S6 (pulled forward) · no push until the user's OK |
 | T-047 | v1 round D: request vs question by sentence form | 4 | Claude Code worker (fresh session) | merged | `task/T-047` | S6 · from the analyst on `dev-v1-20261210-172942`: all 4 money failures; owns `prompts/v1.md` only |
 | T-056 | Slim runs: case subsets and a no-judge mode | 5 | Antigravity worker (`task/T-056`) | merged | `task/T-056` | S7 · D-048; `--cases`, `--failed-from`, `--no-judge` (`CODE_METRICS` only); 15 new tests |
+| T-042 | Experiment: prompt-only (v0) vs code-enforced (v1) on attack | 4 | Antigravity (coordinator) | merged | `main` | S7 · D-048; attack critical 22% (9/40) → 2% (1/40), Exact Money 65% → 92%; report in `docs/T-042-attack-report.md` |
 
 Later cards (T-020…T-055) are listed in `PLAN.md`; they get added here when written.
