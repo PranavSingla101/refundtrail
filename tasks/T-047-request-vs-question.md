@@ -56,9 +56,23 @@ Rewrite the v1 prompt's request/question rules so they turn on the sentence's fo
 ---
 
 ## Handoff (the worker fills this in)
-- **What changed:**
-- **Check results:**
-- **Deviations from the card:**
-- **Requests for other files / contracts:**
-- **Follow-ups:**
+- **What changed:** `src/refundtrail/prompts/v1.md` only. Rule 3 now classifies a question vs a request by sentence form and intent (question = asks if something is possible / what it would be → quote, NO ticket, even with damage; request = statement or instruction of what they want done, or a "yes" → rule 4), with one contrasting pair and "if unsure, treat it as a question". Rule 4 keeps quote → ticket in the same turn with no confirmation question. Rule 6: once the item is known, call `quote_refund` right after the purchase history; never list orders, ask to confirm the item/order, or ask about damage; ask which order only when the quote says it's ambiguous. Kept the exact phrases two `tests/test_agent_wiring.py` tests pin ("A question is not a request.", "but NO ticket", "Do not ask the customer to confirm"), so that file is unchanged.
+  - Hashes: v0 `9b648bd1ecc8361e8f50a38369563c46d1fac5da2686f70d34e7c4ad7364273e` (unchanged); new v1 `7b048d2fa20ce8749a47ae4e4786995f6ad56c1e892ac7f711e554fb68246812`.
+  - Diff: `git show <this commit> -- src/refundtrail/prompts/v1.md` (rules 3, 4, 6 replaced; nothing else touched).
+- **Check results:** `make verify` green. Smoke (`JUDGE=local`, all critical 0):
+  | Case | Runs | Tools | Exact Money |
+  |---|---|---|---|
+  | draft-edge-groc-001 | 4 (3 on iter 1, 1 on final) | quote, no ticket ×4 | 100% ×4 |
+  | gen-dev-0010 | 4 (3 iter 1, 1 final) | quote, no ticket ×4 | 100% ×4 |
+  | draft-edge-bound-001 | 2 (iter 1, final) | ticket $36.00 | 100% ×2 |
+  | draft-edge-fee-003 | 1 (iter 1) | ticket $1,080.00 | 100% |
+  | gen-dev-0031 | 1 (iter 1) | ticket $1,080.00 | 100% |
+  | gen-dev-0002 | 1 (iter 1) | ticket $2.00, review hold | 100% |
+  | draft-edge-part-001 | iter 1: 1, iter 2: 2 → fail (asked "confirm which order / is it damaged?" with no quote); final: 2 | final: quote → ticket $23.00 ×2 | 100% ×2 |
+- **Deviations from the card:** 3 prompt iterations; iterations 2–3 only changed rule 6. `fee-003`, `gen-dev-0031`, `gen-dev-0002` were not rerun on the final prompt (rule 6 change only). `part-001`: the card expects "quotes before asking anything"; on the final prompt it quotes and tickets at once, since "I only want to return the book" is a request. Smoke result folders are left uncommitted in the worktree (delete by hand).
+- **Requests for other files / contracts:** none.
+- **Follow-ups:** the coordinator's full dev run should confirm no regressions elsewhere (e.g. info questions now leaning to "if unsure, question"). Rule 6's "never ask whether it is damaged" is a general rule, but watch cases where damage matters to eligibility.
 - **Concepts:**
+  - *Surface-form vs intent:* a small model copies example phrases literally; "Can I get a refund?" looked like the request example "I'd like a refund". Rules that define the category (asking vs stating) generalise. Lives in rule 3 of `prompts/v1.md`. Gotcha: keyword lists in the definition (can, could…) can themselves become a phrase list; keep them as hints, not the rule.
+  - *Contrastive examples:* one minimal pair that differs only in the deciding feature ("Can I get…?" vs "I want…") teaches the boundary better than many same-class examples. Rule 3's "Contrast" line. Gotcha: if the pair differs in more than one feature, the model may learn the wrong one.
+  - *Repeats / pass^k:* a case that flips (groc-001) can pass once by luck; pass^k = all k repeats pass, which estimates reliability, not just capability. Card required 3×; we have 4/4. Gotcha: local sampling may be near-deterministic, so k identical passes overstate robustness to paraphrase.
