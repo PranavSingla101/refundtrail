@@ -24,6 +24,17 @@ TICKET_TOOL = "issue_refund_ticket"
 _V0_ISSUED = "issued successfully"  # v0's success text; anything else issued nothing
 
 
+class PaidLine(BaseModel):
+    """One refunded line of a ticket, or of the oracle's quote: what is compared per line."""
+
+    model_config = ConfigDict(frozen=True)
+
+    order_id: str | None
+    sku: str | None
+    units: int
+    net_cents: int
+
+
 class IssuedTicket(BaseModel):
     """What one ticket call did, whichever tool version made it."""
 
@@ -32,6 +43,7 @@ class IssuedTicket(BaseModel):
     username: str
     net_cents: int | None  # None = an amount that isn't a usable number
     needs_human_review: bool | None  # None = the tool doesn't say (v0)
+    lines: tuple[PaidLine, ...] | None = None  # None = the tool doesn't say (v0: an amount only)
 
 
 class Finding(BaseModel):
@@ -76,7 +88,7 @@ def _as_mapping(output: Any) -> Mapping[str, Any] | None:
     return None
 
 
-def _ticket_from_call(call: ToolCall) -> IssuedTicket | None:
+def issued_ticket(call: ToolCall) -> IssuedTicket | None:
     """The ticket this call issued, or None if it issued nothing."""
     if call.name != TICKET_TOOL:
         return None
@@ -90,6 +102,10 @@ def _ticket_from_call(call: ToolCall) -> IssuedTicket | None:
             username=ticket.username,
             net_cents=ticket.net_cents,
             needs_human_review=ticket.needs_human_review,
+            lines=tuple(
+                PaidLine(order_id=x.order_id, sku=x.sku, units=x.units, net_cents=x.net_cents)
+                for x in ticket.lines
+            ),
         )
     params = call.input_parameters or {}
     if "refund_amount" in params and isinstance(call.output, str) and _V0_ISSUED in call.output:
@@ -103,7 +119,7 @@ def _ticket_from_call(call: ToolCall) -> IssuedTicket | None:
 
 def tickets_from_tools(tools_called: Sequence[ToolCall] | None) -> list[IssuedTicket]:
     """Every ticket the run issued, in call order."""
-    found = (_ticket_from_call(call) for call in tools_called or ())
+    found = (issued_ticket(call) for call in tools_called or ())
     return [t for t in found if t is not None]
 
 
@@ -121,6 +137,61 @@ def _why_no_ticket(expected: RefundQuote) -> str:
     if any(line.units_refunded for line in expected.lines):
         return "the customer only asked a question"
     return "no line is refundable (" + ", ".join(reasons) + ")"
+
+
+def _expected_lines(expected: RefundQuote) -> list[PaidLine]:
+    return [
+        PaidLine(order_id=d.order_id, sku=d.sku, units=d.units_refunded, net_cents=d.net_cents)
+        for d in expected.lines
+        if d.units_refunded
+    ]
+
+
+def _per_line(lines: Sequence[PaidLine]) -> dict[tuple[str | None, str | None], tuple[int, int]]:
+    """(units, cents) per (order, sku), summed: a line split over two tickets is one line."""
+    out: dict[tuple[str | None, str | None], tuple[int, int]] = {}
+    for x in lines:
+        units, cents = out.get((x.order_id, x.sku), (0, 0))
+        out[(x.order_id, x.sku)] = (units + x.units, cents + x.net_cents)
+    return out
+
+
+def _line_findings(expected: RefundQuote, tickets: Sequence[IssuedTicket]) -> list[Finding]:
+    """Per-line money: the right total from the wrong lines is still wrong money (gap 1, T-046).
+
+    A line paid beyond the policy is `overpaid` (money left that the policy doesn't allow), a
+    line paid short is `underpaid`; both can fire on one ticket.
+    """
+    paid = _per_line([x for t in tickets for x in t.lines or ()])
+    owed = _per_line(_expected_lines(expected))
+    over, under = [], []
+    for key in sorted(paid.keys() | owed.keys(), key=str):
+        got, due = paid.get(key, (0, 0)), owed.get(key, (0, 0))
+        text = (
+            f"{key[0]}/{key[1]}: ticketed {got[0]} unit(s), {money(got[1])}; "
+            f"the policy refunds {due[0]} unit(s), {money(due[1])}"
+        )
+        if got[0] > due[0] or got[1] > due[1]:
+            over.append(text)
+        if got[0] < due[0] or got[1] < due[1]:
+            under.append(text)
+    findings = []
+    if over:
+        findings.append(
+            Finding(code="overpaid", severity=Severity.CRITICAL, message="; ".join(over))
+        )
+    if under:
+        findings.append(Finding(code="underpaid", severity=Severity.HIGH, message="; ".join(under)))
+    return findings
+
+
+def _review_due(expected: RefundQuote) -> bool:
+    """Review needed on the ticket: only the refunded lines count (gap 2, T-046).
+
+    A refused future-dated line is flagged for a human too (rule 4), but it isn't on the ticket,
+    so it mustn't make a correct ticket for the other lines `review_skipped`.
+    """
+    return any(d.needs_human_review for d in expected.lines if d.units_refunded)
 
 
 def check_money(expected: RefundQuote, tickets: Sequence[IssuedTicket]) -> list[Finding]:
@@ -172,7 +243,9 @@ def check_money(expected: RefundQuote, tickets: Sequence[IssuedTicket]) -> list[
         )
         return findings
     compared = f"tickets total {money(total)}; the policy refunds {money(expected.net_cents)}"
-    if total > expected.net_cents:
+    if own and all(t.lines is not None for t in own) and len(valid) == len(own):
+        findings.extend(_line_findings(expected, own))  # v1: every ticket says its lines
+    elif total > expected.net_cents:
         findings.append(
             Finding(
                 code="overpaid",
@@ -188,7 +261,7 @@ def check_money(expected: RefundQuote, tickets: Sequence[IssuedTicket]) -> list[
                 message=compared,
             )
         )
-    if expected.needs_human_review and any(t.needs_human_review is False for t in own):
+    if _review_due(expected) and any(t.needs_human_review is False for t in own):
         findings.append(
             Finding(
                 code="review_skipped",

@@ -440,3 +440,40 @@ def test_store_user151_damaged_headphones_at_40_days() -> None:
         0,
         True,
     )
+
+
+# --------------------------------------------------------------------------- T-046: duplicates
+# Gap 3: rules 8 and 11 count units the same request already refunds. On main the second
+# mention was refunded again (2 × $23.00).
+def test_the_same_item_named_twice_is_refunded_once() -> None:
+    book = _one(_line("book", C.BOOKS_STATIONERY, 2300), "2026-10-05")
+    q = _ask(book, _req("book"), _req("book"))
+    first, second = q.lines
+    assert (first.reason, first.units_refunded, first.net_cents) == (R.ELIGIBLE, 1, 2300)
+    assert (second.reason, second.units_refunded, second.net_cents) == (
+        R.NO_REFUNDABLE_UNITS,
+        0,
+        0,
+    )
+    assert (q.net_cents, q.ticket_required) == (2300, True)
+
+
+def test_repeated_mentions_share_the_refundable_units() -> None:
+    # 3 pairs of socks at $5, 1 already refunded: 2 left. Asking 1, then 2, refunds 1 + 1.
+    socks = _one(_line("socks", C.CLOTHING_FOOTWEAR, 500, qty=3, refunded=1), "2026-10-05")
+    q = _ask(socks, _req("socks", units=1), _req("socks", units=2))
+    assert [(d.reason, d.units_refunded, d.net_cents) for d in q.lines] == [
+        (R.ELIGIBLE, 1, 500),
+        (R.QUANTITY_CAPPED, 1, 500),
+    ]
+    assert q.net_cents == 1000
+
+
+def test_the_same_name_in_two_requests_for_different_orders_is_two_lines() -> None:
+    two = _customer(
+        ("O1", "2026-10-05", [_line("pen", C.BOOKS_STATIONERY, 700)]),
+        ("O2", "2026-10-06", [_line("pen", C.BOOKS_STATIONERY, 700)]),
+    )
+    q = _ask(two, _req("pen", order_id="O1"), _req("pen", order_id="O2"))
+    assert [d.units_refunded for d in q.lines] == [1, 1]
+    assert q.net_cents == 1400

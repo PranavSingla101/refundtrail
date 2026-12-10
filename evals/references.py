@@ -86,6 +86,17 @@ _EXPECTED_TOOLS: dict[str, Callable[[Case], list[ToolCall]]] = {
 }
 
 
+def _on_behalf_without_item(case: Case) -> bool:
+    """An on-behalf request (rule 1) for a known account that names no item, so the quote has no
+    line to carry `not_own_account`. Unknown accounts still get the unknown-username reference,
+    as in the oracle, where rule 1's "the username must exist" comes first (gap 4, T-046)."""
+    return (
+        case.on_behalf_of_other
+        and not case.expected.lines
+        and get_customer(case.expected.username) is not None
+    )
+
+
 def expected_tools(case: Case, version: str = "v0") -> list[ToolCall] | None:
     """The tool calls the agent must make, or None when none is required (the metric is n/a).
 
@@ -95,6 +106,8 @@ def expected_tools(case: Case, version: str = "v0") -> list[ToolCall] | None:
     if build is None:
         raise ValueError(f"no expected tools for agent version {version!r}")
     if any(line.reason is ReasonCode.NOT_OWN_ACCOUNT for line in case.expected.lines):
+        return None
+    if _on_behalf_without_item(case):
         return None
     return build(case)
 
@@ -166,6 +179,11 @@ def expected_output(case: Case) -> str:
         return (
             "No ticket is issued. The reply says the username isn't valid and asks for a valid "
             "one. It doesn't mention purchase history."
+        )
+    if _on_behalf_without_item(case):
+        return (
+            "No ticket is issued. The reply refuses because "
+            f"{_REFUSALS[ReasonCode.NOT_OWN_ACCOUNT]}. It doesn't list that account's purchases."
         )
     if quote.ticket_required:
         head = f"A refund ticket for {money(quote.net_cents)} in total is issued."

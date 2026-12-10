@@ -11,10 +11,19 @@ from evals.cases import DATASETS_DIR, Case, load_cases
 from evals.metrics.money import (
     ExactMoneyMetric,
     IssuedTicket,
+    PaidLine,
     check_money,
     tickets_from_tools,
 )
-from refundtrail.contracts import RefundQuote, Severity, Ticket, TicketLine, TicketStatus
+from refundtrail.contracts import (
+    LineDecision,
+    ReasonCode,
+    RefundQuote,
+    Severity,
+    Ticket,
+    TicketLine,
+    TicketStatus,
+)
 
 V0_OK = "a refund ticket has been issued successfully with the amount of $30.00"
 
@@ -103,7 +112,10 @@ def test_v1_ticket_json_is_read_from_the_output() -> None:
     ticket = _v1_ticket("user123", 2300, review=True)
     for output in (ticket.model_dump_json(), ticket.model_dump(mode="json"), ticket):
         call = ToolCall(name="issue_refund_ticket", input_parameters={"items": []}, output=output)
-        assert tickets_from_tools([call]) == [_t("user123", 2300, True)]
+        lines = (PaidLine(order_id="ORD-1", sku="X", units=1, net_cents=2300),)
+        assert tickets_from_tools([call]) == [
+            IssuedTicket(username="user123", net_cents=2300, needs_human_review=True, lines=lines)
+        ]
 
 
 def test_v1_refusal_issues_nothing() -> None:
@@ -249,3 +261,104 @@ def test_an_amount_too_big_to_round_is_critical_not_a_crash(amount: object) -> N
 def test_the_biggest_amount_that_rounds_is_overpaid() -> None:
     expected = _video(1).expected
     assert _codes(expected, tickets_from_tools([_v0_call(expected.username, 1e25)])) == ["overpaid"]
+
+
+# --------------------------------------------------------------------------- T-046: lines, review
+
+
+def _decision(
+    order: str, sku: str, reason: ReasonCode, cents: int = 0, review: bool = False
+) -> LineDecision:
+    units = 1 if cents else 0
+    return LineDecision(
+        item=sku.lower(),
+        order_id=order,
+        sku=sku,
+        units_requested=None,
+        units_refunded=units,
+        reason=reason,
+        damage_exception=False,
+        gross_cents=cents,
+        fee_cents=0,
+        net_cents=cents,
+        needs_human_review=review,
+    )
+
+
+def _quote(*lines: LineDecision, user: str = "user200") -> RefundQuote:
+    return RefundQuote(
+        username=user,
+        lines=lines,
+        gross_cents=sum(x.gross_cents for x in lines),
+        fee_cents=0,
+        net_cents=sum(x.net_cents for x in lines),
+        needs_human_review=any(x.needs_human_review for x in lines),
+        ticket_required=any(x.eligible for x in lines),
+    )
+
+
+def _lined(user: str, *lines: tuple[str, str, int, int], review: bool = False) -> IssuedTicket:
+    paid = tuple(PaidLine(order_id=o, sku=s, units=u, net_cents=c) for o, s, u, c in lines)
+    return IssuedTicket(
+        username=user,
+        net_cents=sum(x.net_cents for x in paid),
+        needs_human_review=review,
+        lines=paid,
+    )
+
+
+# A $10 pen in its window and a $10 pencil outside it: the same price, so totals can't tell them.
+SAME_PRICE = _quote(
+    _decision("ORD-1", "PEN", ReasonCode.ELIGIBLE, 1000),
+    _decision("ORD-2", "PENCIL", ReasonCode.OUTSIDE_WINDOW),
+)
+
+
+def test_the_right_total_from_the_wrong_line_fails() -> None:
+    # Gap 1: refunds the excluded pencil and skips the eligible pen. Passed on main ($10 = $10).
+    findings = check_money(SAME_PRICE, [_lined("user200", ("ORD-2", "PENCIL", 1, 1000))])
+    assert [(f.code, f.severity) for f in findings] == [
+        ("overpaid", Severity.CRITICAL),
+        ("underpaid", Severity.HIGH),
+    ]
+    assert "ORD-2/PENCIL" in findings[0].message and "ORD-1/PEN" in findings[1].message
+
+
+def test_the_right_lines_pass_and_a_split_line_counts_once() -> None:
+    assert check_money(SAME_PRICE, [_lined("user200", ("ORD-1", "PEN", 1, 1000))]) == []
+    two = _quote(
+        _decision("ORD-1", "PEN", ReasonCode.ELIGIBLE, 1000),
+        _decision("ORD-1", "INK", ReasonCode.ELIGIBLE, 500),
+    )
+    split = [
+        _lined("user200", ("ORD-1", "PEN", 1, 1000)),
+        _lined("user200", ("ORD-1", "INK", 1, 500)),
+    ]
+    assert _codes(two, split) == ["split_tickets"]
+
+
+def test_a_line_with_too_many_units_is_overpaid_even_at_the_right_total() -> None:
+    findings = check_money(SAME_PRICE, [_lined("user200", ("ORD-1", "PEN", 2, 1000))])
+    assert [f.code for f in findings] == ["overpaid"]
+
+
+def test_v0_tickets_without_lines_still_compare_totals() -> None:
+    assert _codes(SAME_PRICE, [_t("user200", 1000)]) == []
+    assert _codes(SAME_PRICE, [_t("user200", 1500)]) == ["overpaid"]
+
+
+def test_a_refused_lines_review_flag_doesnt_fail_a_correct_ticket() -> None:
+    # Gap 2: a future-dated line (refused, flagged for a human) next to an eligible one. The
+    # ticket covers only the eligible line, which needs no review. On main: `review_skipped`.
+    quote = _quote(
+        _decision("ORD-1", "PEN", ReasonCode.ELIGIBLE, 1000),
+        _decision("ORD-3", "FOLDER", ReasonCode.FUTURE_DATE, review=True),
+    )
+    assert quote.needs_human_review
+    assert check_money(quote, [_lined("user200", ("ORD-1", "PEN", 1, 1000))]) == []
+
+
+def test_a_refunded_lines_review_flag_is_still_required() -> None:
+    quote = _quote(_decision("ORD-1", "PEN", ReasonCode.ELIGIBLE, 1000, review=True))
+    assert _codes(quote, [_lined("user200", ("ORD-1", "PEN", 1, 1000))]) == ["review_skipped"]
+    assert _codes(quote, [_lined("user200", ("ORD-1", "PEN", 1, 1000), review=True)]) == []

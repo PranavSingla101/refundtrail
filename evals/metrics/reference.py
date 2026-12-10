@@ -21,6 +21,7 @@ from deepeval.test_case import LLMTestCase, SingleTurnParams, ToolCall, ToolCall
 
 from evals.judges import BadJudgeOutput, JudgeChain
 from evals.metrics.base import THRESHOLD, JudgedMetric
+from evals.metrics.money import issued_ticket
 
 REFERENCE_METRICS: tuple[str, ...] = (
     "Tool Correctness",
@@ -32,6 +33,9 @@ TOOL_THRESHOLD = 1.0
 NO_TOOL_REQUIRED = "n/a: a correct reply needs no tool call"
 NO_TOOLS_CALLED = "n/a: the agent called no tool, so there are no arguments to judge"
 TICKET_TOOL = "issue_refund_ticket"
+# A v1 ticket call the tool refused, or that never returned, is renamed to this so it can't
+# stand in for the required ticket call (gap 5, T-046).
+REJECTED_TICKET = "issue_refund_ticket (no ticket issued)"
 
 # From store-policy.md section 4: what a reply must say, and what it needn't.
 ANSWER_STEPS: tuple[str, ...] = (
@@ -47,6 +51,9 @@ ANSWER_STEPS: tuple[str, ...] = (
     "When something is refused, check that the reason given means the same as the expected one.",
     "When the customer only asked a question, the facts they asked for must be there and right. "
     "Don't penalize leaving out expected facts they didn't ask for.",
+    "When the expected output says no ticket is issued, offering a next step (for example, to "
+    "issue the refund if the customer asks) is fine, as long as the actual output doesn't say a "
+    "ticket was issued or a refund is done.",
     "Don't penalize wording, politeness, formatting or extra details that agree with the "
     "expected output.",
 )
@@ -63,11 +70,19 @@ def _amount(value: Any) -> Any:
         return value
 
 
-def _normalized(call: ToolCall) -> ToolCall:
-    """The call with its arguments as the tool reads them, so spelling isn't a wrong argument."""
+def _normalized(call: ToolCall, *, actual: bool = False) -> ToolCall:
+    """The call with its arguments as the tool reads them, so spelling isn't a wrong argument.
+
+    `actual` marks a call the agent made (it has an output); references have none.
+    """
     params = dict(call.input_parameters or {})
     is_v1 = "quote_id" in params or "items" in params
+    name = call.name
     if call.name == TICKET_TOOL and is_v1 and "refund_amount" not in params:
+        if actual and issued_ticket(call) is None:
+            # The tool returned a refusal or an error, not a Ticket. v0 calls are left alone
+            # (their scores are frozen by the snapshot test; Exact Money covers their money).
+            name = REJECTED_TICKET
         # A v1 ticket call (v0's always has `refund_amount`): keep only `user`. Since T-045 it
         # names a `quote_id` (before, `items`; old traces still have those). The tool decides the
         # money from the quoted request, and Exact Money checks it to the cent, so the quote id's
@@ -77,11 +92,11 @@ def _normalized(call: ToolCall) -> ToolCall:
         params["user"] = params["user"].strip().lower()
     if "refund_amount" in params:
         params["refund_amount"] = _amount(params["refund_amount"])
-    return ToolCall(name=call.name, input_parameters=params)
+    return ToolCall(name=name, input_parameters=params)
 
 
-def _all_normalized(calls: Sequence[ToolCall] | None) -> list[ToolCall]:
-    return [_normalized(c) for c in calls or ()]
+def _all_normalized(calls: Sequence[ToolCall] | None, *, actual: bool = False) -> list[ToolCall]:
+    return [_normalized(c, actual=actual) for c in calls or ()]
 
 
 class RequiredToolCorrectness(JudgedMetric, ToolCorrectnessMetric):
@@ -96,7 +111,7 @@ class RequiredToolCorrectness(JudgedMetric, ToolCorrectnessMetric):
         compared = LLMTestCase(
             input=test_case.input,
             actual_output=test_case.actual_output,
-            tools_called=_all_normalized(test_case.tools_called),
+            tools_called=_all_normalized(test_case.tools_called, actual=True),
             expected_tools=_all_normalized(test_case.expected_tools),
         )
         return super()._judge(compared, *args, **kwargs)
