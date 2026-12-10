@@ -14,6 +14,13 @@ Entry format:
 
 ---
 
+## 2026-12-11 · S7 · Handover: coordinator moves to Antigravity; slimmer eval runs (D-048)
+- **Done:** D-048 (slimmer runs: subsets while iterating, full dev only at milestones, rescore instead of re-run). T-056 card written (draft, not assigned). Pushed `d881ae7`. GEMINI.md now has coordinator notes, since the user continues in Antigravity.
+- **Scores:** unchanged; latest is `dev-v1-20261210-184304` (see S6).
+- **Open issues:** as in S6. Old worktrees T-041, T-043…T-047, T-054 are all merged: delete their smoke folders, then `make task-clean T=…` for each.
+- **Waiting on user (⚠️):** go-ahead before any eval run; every push.
+- **Next, in order:** T-056 (worker, no Mac models needed) → `make rescore RUN=dev-v0-20261124-090859 JUDGE=local` → T-042 (rescore `attack-v0-20261125-183024`, run attack v1, report) → M2 tag `v1` → T-050 on the ~15 failed or flipped cases → T-051 → T-052 → T-053 → T-055 → M3.
+
 ## 2026-12-11 · S6 · Five cards merged in parallel; v1 on dev: 0 critical, Exact Money 61 of 61
 - **Done:** T-054 (CI, D-044), T-044 (SQLite ticket store, D-044), T-046 (eval fixes + Answer Correctness step, D-045, user's OK), T-043 (human approval, D-046), T-047 (request vs question by sentence form, D-047). Five Claude Code worker sessions ran in parallel with the local eval. The coordinator wired T-044's store into the CLI (`build_agent(ticket_store=)`). Pushed (`58e3074`); the first CI run passed in 35 s.
 - **Scores:** `make verify` **2,591 tests**. Two full v1 dev runs (local Qwen + Gemma, $0, 0 errors each):
