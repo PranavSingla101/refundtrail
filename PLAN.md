@@ -70,7 +70,7 @@ A private-until-v1.0 GitHub repo where a stranger can clone, run `make setup && 
 |---|---|---|
 | T-040 | Round A, the video's fixes: no fake `user` argument on the date tool, expected tool arguments (the unknown-user wording is already in v0, D-027). Every metric change logged in DECISIONS | Claude |
 | T-041 | Round B, **code-enforced policy**: the agent decides through the policy engine; the ticket tool recomputes the amount, never trusting the LLM; per-line reasons | Claude |
-| T-042 | **Experiment:** prompt-only (v0) vs code-enforced (v1) on the attack set, plus a report. The headline finding | Claude |
+| T-042 | **Experiment:** prompt-only (v0) vs code-enforced (v1) on the attack set, plus a report. The headline finding. Reuses the stored attack v0 run, rescored (D-048); only attack v1 runs | Claude |
 | T-043 | Human approval via LangGraph `interrupt()` before a ticket is issued (auto-approve in evals) | Claude |
 | T-044 | ∥ SQLite ticket store, idempotent: a line can't be refunded twice across sessions | Claude Code worker |
 | M2 🏁 | v1 full run + compare against v0 → tag `v1` → `make review` → ⚠️🚀 | Coordinator |
@@ -78,7 +78,8 @@ A private-until-v1.0 GitHub repo where a stranger can clone, run `make setup && 
 ### Phase 5: Reliability, UX, docs (S8–S10) → 🏁 `v1.0`
 | Card | What | Tool |
 |---|---|---|
-| T-050 | Repeats (`N=3`) + pass^k + paired comparison (scheduled for when you're away) | Claude |
+| T-050 | Repeats (`N=3`) + pass^k + paired comparison, on the ~15 failed or flipped dev cases only (D-048) | Claude |
+| T-056 | ∥ Slim runs: `CASES=`, `FAILED_FROM=` and `NO_JUDGE=1` for `make eval` (D-048) | Claude Code worker |
 | T-051 | Multi-turn evals: scripted conversations, and a simulated user if DeepEval supports it | Claude |
 | T-052 | Labelling sheet → ⚠️ **the user labels 30 cases** → judge-vs-human agreement report | Claude Code worker (sheet) + Claude (report) |
 | T-053 | ∥ Streamlit demo: chat, live tool trace, Approve button | Claude Code worker |
