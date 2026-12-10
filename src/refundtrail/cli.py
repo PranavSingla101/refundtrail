@@ -16,6 +16,8 @@ from refundtrail.agent import (
     pending_approvals,
     resume_command,
 )
+from refundtrail.config import get_settings
+from refundtrail.ticket_store import store_from_settings
 
 APPROVE_PROMPT = "Approve ticket? [y/N] "
 
@@ -93,7 +95,8 @@ def main(argv: list[str] | None = None) -> int:
         level=logging.INFO if args.verbose else logging.WARNING,
         format="%(asctime)s | %(levelname)s | %(message)s",
     )
-    agent = build_agent(args.prompt)
+    # The CLI alone opens the shared ticket file, if one is set (T-044); evals never do.
+    agent = build_agent(args.prompt, ticket_store=store_from_settings(get_settings()))
     try:
         if args.once:
             _once(agent, args.once)

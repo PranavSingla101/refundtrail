@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 
 from refundtrail.config import Settings, get_settings
 from refundtrail.prompts import load_prompt
+from refundtrail.ticket_store import TicketStore
 from refundtrail.tools import V0_TOOLS, make_v1_tools
 
 AGENT_VERSIONS: tuple[str, ...] = ("v0", "v1")
@@ -73,12 +74,16 @@ def build_model(settings: Settings | None = None) -> ChatOllama:
     )
 
 
-def tools_for(version: str) -> list[BaseTool]:
-    """The tools of an agent version. v1's are new on every call: each has its own ledger."""
+def tools_for(version: str, ticket_store: TicketStore | None = None) -> list[BaseTool]:
+    """The tools of an agent version. v1's are new on every call, each with its own quote book.
+
+    `ticket_store` is v1's ticket store; None means a fresh in-memory one (evals, tests). v0
+    ignores it: its ticket tool keeps no store.
+    """
     if version == "v0":
         return list(V0_TOOLS)
     if version == "v1":
-        return make_v1_tools()
+        return make_v1_tools(ticket_store)
     raise ValueError(f"unknown agent version {version!r}; expected one of {AGENT_VERSIONS}")
 
 
@@ -130,6 +135,7 @@ def build_agent(
     checkpointer: Checkpointer | None = None,
     signed_in_as: str | None = None,
     approval: bool | None = None,
+    ticket_store: TicketStore | None = None,
 ):
     """Compile the tool-calling agent for a prompt version. Each conversation needs a thread_id.
 
@@ -137,8 +143,12 @@ def build_agent(
     Build one agent per conversation: v1's ticket ledger lives in its tools.
     `approval` pauses before every ticket call for a human decision (see `pending_approvals`);
     the default is on for v1 and off for v0, whose graph stays exactly as tagged.
+    `ticket_store` shares v1's tickets across conversations (the CLI's `REFUNDTRAIL_TICKET_DB`);
+    leave it None in evals, so every case starts from an empty store.
     """
-    tools = tools_for(version)  # first, so an unknown version fails before any file is read
+    tools = tools_for(
+        version, ticket_store
+    )  # first, so an unknown version fails before any file is read
     prompt = load_prompt(version)
     if signed_in_as is not None:
         prompt += SIGNED_IN_TEMPLATE.format(username=signed_in_as)
