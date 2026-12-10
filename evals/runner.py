@@ -30,7 +30,11 @@ MAX_AGENT_CRASHES = 3  # in a row: by then it's the setup (Ollama is down), not 
 
 Status = Literal["running", "stopped_quota", "complete"]
 RunAgent = Callable[[Case, int], AgentRun]
-MakeMetrics = Callable[[JudgeChain], dict[str, BaseMetric]]
+MakeMetrics = Callable[[JudgeChain | None], dict[str, BaseMetric]]
+
+
+def _active_metrics(*, code_only: bool) -> tuple[str, ...]:
+    return tuple(m for m in METRICS if not code_only or m in CODE_METRICS)
 
 
 class BudgetReached(Exception):
@@ -49,7 +53,7 @@ def _nothing() -> None:
 def execute(
     store: RunStore,
     cases: Sequence[Case],
-    chain: JudgeChain,
+    chain: JudgeChain | None,
     run_agent: RunAgent,
     *,
     max_cloud_tokens: int,
@@ -62,21 +66,24 @@ def execute(
 
     Two phases, because a local judge and the agent don't fit in memory together: first every
     agent run with its code checks, then every judged metric. "running" means it ended early and
-    can be resumed (a crash, Ctrl-C).
+    can be resumed (a crash, Ctrl-C). When `chain` is None (`--no-judge`), only `CODE_METRICS` run.
     """
     tokens_before, seconds_before = store.meta.cloud_tokens, store.meta.duration_s or 0.0
     clock = time.perf_counter()
-    cloud = any(is_cloud(j.name) for j in chain.judges)
+    code_only = chain is None
+    active_metrics = _active_metrics(code_only=code_only)
+    cloud = any(is_cloud(j.name) for j in chain.judges) if chain is not None else False
     version = store.meta.versions.get(AGENT_VERSION, "v0")
     grid = [(case, repeat) for repeat in range(store.meta.repeats) for case in cases]
 
     def save(status: Status) -> None:
         done = status == "complete"
+        tokens = chain.tokens if chain is not None else 0
         store.save_meta(
             store.meta.model_copy(
                 update={
                     "status": status,
-                    "cloud_tokens": tokens_before + chain.tokens,
+                    "cloud_tokens": tokens_before + tokens,
                     "duration_s": round(seconds_before + time.perf_counter() - clock, 1),
                     "finished_at": now() if done else None,
                 }
@@ -84,11 +91,11 @@ def execute(
         )
 
     def check_budget() -> None:
-        if cloud and tokens_before + chain.tokens >= max_cloud_tokens:
+        if cloud and chain is not None and tokens_before + chain.tokens >= max_cloud_tokens:
             raise BudgetReached(f"{tokens_before + chain.tokens:,} of {max_cloud_tokens:,} tokens")
 
     def pending(case: Case, repeat: int, *, judged: bool) -> list[str]:
-        names = [m for m in METRICS if (m not in CODE_METRICS) is judged]
+        names = [m for m in active_metrics if (m not in CODE_METRICS) is judged]
         return [m for m in names if not store.done(case.id, repeat, m)]
 
     def score_case(case: Case, run: AgentRun, names: Sequence[str]) -> None:
@@ -122,7 +129,7 @@ def execute(
                 crashes += 1
                 kind = type(e).__name__
                 logger.warning("[%d/%d] %s: agent crashed (%s)", i, len(todo), case.id, kind)
-                for name in METRICS:
+                for name in active_metrics:
                     store.save_score(error_row(case.id, repeat, name, f"agent: {kind}: {e}"))
                 if crashes >= MAX_AGENT_CRASHES:
                     logger.error("stopping: the agent crashed %d times in a row", crashes)
@@ -208,7 +215,14 @@ def render_summary(store: RunStore, cases: Sequence[Case]) -> str:
     replies = sum(len(r.replies) for r in store.runs.values())
     loose = sum(not ok for r in store.runs.values() for ok in r.structured)
     errors = sum(r.error is not None for r in rows)
-    cells = len(cases) * meta.repeats * len(METRICS)
+    code_only = not meta.judges
+    active_metrics = _active_metrics(code_only=code_only)
+    cells = len(cases) * meta.repeats * len(active_metrics)
+    judged_line = (
+        "code metrics only"
+        if code_only
+        else ", ".join(f"{name} ({n} scores)" for name, n in judged_by.most_common()) or "nobody"
+    )
     lines = [
         f"# Run `{meta.run_id}`",
         "",
@@ -217,8 +231,7 @@ def render_summary(store: RunStore, cases: Sequence[Case]) -> str:
         f" ({meta.versions.get('selection', '?')})",
         f"- **Agent:** {meta.versions.get(AGENT_VERSION, '?')} on {meta.agent_model},"
         f" prompt {meta.prompt_hash[:8]}, pinned date {meta.pinned_today}",
-        "- **Judged by:** "
-        + (", ".join(f"{name} ({n} scores)" for name, n in judged_by.most_common()) or "nobody"),
+        f"- **Judged by:** {judged_line}",
         f"- **Code:** {meta.git_sha[:8]}"
         + (" + uncommitted changes" if meta.versions.get("git_dirty") == "true" else ""),
         f"- **Cost:** {meta.cloud_tokens:,} cloud tokens, {meta.duration_s or 0:.0f} s",
@@ -243,10 +256,15 @@ def render_summary(store: RunStore, cases: Sequence[Case]) -> str:
         "",
         "| Metric | Mean | Pass rate | Passed | Failed | n/a | Errors |",
         "|---|---|---|---|---|---|---|",
-        *(_metric_line(m, [r for r in rows if r.metric == m]) for m in METRICS),
+        *(_metric_line(m, [r for r in rows if r.metric == m]) for m in active_metrics),
         "",
-        "Argument Correctness is observe-only: it has a mean but never passes or fails.",
-        "",
+    ]
+    if not code_only:
+        lines += [
+            "Argument Correctness is observe-only: it has a mean but never passes or fails.",
+            "",
+        ]
+    lines += [
         "## Critical and high cases",
         "",
     ]

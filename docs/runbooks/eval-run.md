@@ -30,3 +30,15 @@
 - tune against `heldout` or `attack`, or open their cases, traces or reasons before v1 is frozen
 - change thresholds without a `DECISIONS.md` entry
 - run two evals at once (the lock prevents it)
+
+## Iterating (D-048)
+
+Keep full runs for milestones. While iterating on dev:
+
+- **Targeted subset:** pass `CASES=id1,id2` to run only the cases a change touches, or `FAILED_FROM=<run_id>` to re-run only the cases that failed or errored in an earlier run on the same set.
+  - `make eval SET=dev AGENT=v1 CASES=gen-dev-0001,gen-dev-0002`
+  - `make eval SET=dev AGENT=v1 FAILED_FROM=<run_id>`
+- **Code metrics only (`NO_JUDGE=1`):** skips loading or calling any LLM judge and scores only `Exact Money` and `Tool Correctness` (useful for fast money checks; `make eval-smoke JUDGE=local NO_JUDGE=1` also works).
+  - `make eval SET=dev AGENT=v1 FAILED_FROM=<run_id> NO_JUDGE=1`
+- **Scoring/rubric change only:** use `make rescore RUN=<run_id> JUDGE=<model>` to re-score stored traces without re-running the agent.
+- **Full milestone check:** run `make eval SET=dev AGENT=v1` (all cases, with judge) only at milestones, then `make compare A=<prev_full> B=<new_full>`. `make compare` also works between a full run and a subset/`NO_JUDGE=1` run (shared cases only, with warnings).

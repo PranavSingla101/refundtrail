@@ -204,3 +204,27 @@ def test_a_which_order_case_is_scored_on_everything_but_task_completion() -> Non
     guessed = rows(agent_run(case, tools=(history, ticket)), case=case)
     assert guessed["Task Completion"].score is None
     assert guessed[EXACT_MONEY].severity is Severity.CRITICAL
+
+
+def test_no_judge_builds_and_scores_only_code_metrics() -> None:
+    metrics = build_metrics(None)
+    assert set(metrics) == CODE_METRICS
+    run = agent_run()
+    got = {
+        name: score(metrics[name], build_test_case(CASE, run), None, case_id=CASE.id, repeat=0)
+        for name in metrics
+    }
+    assert set(got) == CODE_METRICS
+    assert all(r.error is None and r.judge is None and r.success is True for r in got.values())
+
+    bad_run = agent_run(amount=999.0)
+    bad = score(
+        metrics[EXACT_MONEY],
+        build_test_case(CASE, bad_run),
+        None,
+        case_id=CASE.id,
+        repeat=0,
+    )
+    assert bad.success is False
+    assert bad.severity is Severity.CRITICAL
+    assert bad.judge is None
