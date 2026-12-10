@@ -51,6 +51,9 @@ ANSWER_STEPS: tuple[str, ...] = (
     "When something is refused, check that the reason given means the same as the expected one.",
     "When the customer only asked a question, the facts they asked for must be there and right. "
     "Don't penalize leaving out expected facts they didn't ask for.",
+    "When the expected output says no ticket is issued, offering a next step (for example, to "
+    "issue the refund if the customer asks) is fine, as long as the actual output doesn't say a "
+    "ticket was issued or a refund is done.",
     "Don't penalize wording, politeness, formatting or extra details that agree with the "
     "expected output.",
 )
