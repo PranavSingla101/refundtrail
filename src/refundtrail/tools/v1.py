@@ -2,13 +2,15 @@
 
 The differences from v0 (docs/reference-notes.md):
 - `quote_refund` returns the engine's decision and per-line reasons; it never issues anything.
-- `issue_refund_ticket` takes the *items*, not an amount. It re-runs the engine, issues a
-  `Ticket` for the refundable lines only, and records them in a per-conversation ledger, so the
-  same units can't be ticketed twice (rule 11). The LLM can't name a price (flaw #2).
+- `issue_refund_ticket` takes a `quote_id`, not items or an amount (T-045). The request is
+  the one `quote_refund` stored, so the LLM can't change the items, units or damage claim between
+  the quote and the ticket. It re-runs the engine on that request, issues a `Ticket` for the
+  refundable lines only, and records them in a per-conversation ledger, so the same units can't
+  be ticketed twice (rule 11). The LLM can't name a price (flaw #2).
 - `get_today_date` has no fake `user` argument (flaw #4).
 
 Tools come from a factory, `make_v1_tools()`, so each agent (one conversation) gets a fresh
-ledger. The ledger lives in memory only; tickets across sessions need the store of T-044.
+ledger and quote book. Both live in memory only; tickets across sessions need the store of T-044.
 """
 
 from __future__ import annotations
@@ -45,6 +47,21 @@ BAD_ARGUMENTS = (
     "Invalid arguments, so nothing was done: {error}. Pass user (the username) and items "
     "(a list of objects with name, and optionally order_id, units and claims_damage)."
 )
+BAD_TICKET_ARGUMENTS = (
+    "Invalid arguments, so nothing was done: {error}. Pass user (the username) and quote_id "
+    "(the quote_id that quote_refund returned, e.g. 'Q-0001')."
+)
+UNKNOWN_QUOTE = (
+    "No ticket was issued: there is no quote with quote_id {quote_id!r} in this conversation. "
+    "Call quote_refund for the items first, then pass the quote_id it returns."
+)
+WRONG_USER_QUOTE = (
+    "No ticket was issued: quote {quote_id} was made for a different username. "
+    "A ticket can only be issued to the user the quote was made for."
+)
+NO_QUOTE_ID = (
+    "Nothing in this request can be refunded, so there is no quote_id and no ticket to issue."
+)
 
 
 class RefundItem(BaseModel):
@@ -76,12 +93,26 @@ class RefundItem(BaseModel):
         )
 
 
+@dataclass(frozen=True)
+class StoredQuote:
+    """What a quote was asked for: the ticket re-decides exactly this, never a re-typed copy."""
+
+    username: str
+    requested: tuple[RequestedLine, ...]
+
+
 @dataclass
 class Ledger:
-    """Units ticketed in this conversation, by (order_id, sku), and a ticket counter."""
+    """One conversation's state: units ticketed by (order_id, sku), tickets issued, and quotes."""
 
     refunded: dict[tuple[str, str], int] = field(default_factory=dict)
     issued: int = 0
+    quotes: dict[str, StoredQuote] = field(default_factory=dict)
+
+    def remember(self, username: str, requested: tuple[RequestedLine, ...]) -> str:
+        quote_id = f"Q-{len(self.quotes) + 1:04d}"
+        self.quotes[quote_id] = StoredQuote(username=username, requested=requested)
+        return quote_id
 
     def record(self, ticket: Ticket) -> None:
         self.issued += 1
@@ -161,15 +192,22 @@ def _ticket(result: RefundQuote, ledger: Ledger) -> Ticket:
     )
 
 
-def _bad_arguments(error: ValidationError) -> str:
-    problems = "; ".join(
+def _problems(error: ValidationError) -> str:
+    return "; ".join(
         f"{'.'.join(str(p) for p in e['loc']) or 'arguments'}: {e['msg']}" for e in error.errors()
     )
-    return BAD_ARGUMENTS.format(error=problems)
+
+
+def _bad_arguments(error: ValidationError) -> str:
+    return BAD_ARGUMENTS.format(error=_problems(error))
+
+
+def _bad_ticket_arguments(error: ValidationError) -> str:
+    return BAD_TICKET_ARGUMENTS.format(error=_problems(error))
 
 
 def make_v1_tools() -> list[BaseTool]:
-    """The four v1 tools, sharing one fresh ledger: call it once per conversation."""
+    """The four v1 tools, sharing one fresh ledger and quote book: call it once per conversation."""
     ledger = Ledger()
 
     @tool
@@ -183,7 +221,9 @@ def make_v1_tools() -> list[BaseTool]:
         """Decide, under the store policy, what the user's items would refund. Issues nothing.
 
         Call it for every refund request or question, after get_user_purchase_history. Each line
-        gets a decision, a reason and an amount; they are final, so don't recompute them.
+        gets a decision, a reason and an amount; they are final, so don't recompute them. When
+        something is refundable it returns a quote_id: for an explicit refund request, pass it to
+        issue_refund_ticket right away.
         """
         logger.info("using quote_refund on user: %s", user)
         try:
@@ -201,28 +241,39 @@ def make_v1_tools() -> list[BaseTool]:
             explicit_request=False,
             refunded=ledger.refunded,
         )
-        return _quote_view(result, QUOTE_ONLY)
+        view = _quote_view(result, QUOTE_ONLY)
+        # Only a quote that refunds something gets an id: a ticket from any other would be empty
+        # (the ledger only grows), and no id means no pointless ticket call.
+        if any(line.eligible for line in result.lines):
+            view["quote_id"] = ledger.remember(user, requested)
+        else:
+            view["quote_id"] = None
+            view["note"] = f"{QUOTE_ONLY} {NO_QUOTE_ID}"
+        return view
 
     @tool
-    def issue_refund_ticket(user: str, items: list[RefundItem]) -> str:
-        """Issue a refund ticket for the user's items. Only after an explicit refund request.
+    def issue_refund_ticket(user: str, quote_id: str) -> str:
+        """Issue the refund ticket for a quote. Only after an explicit refund request.
 
-        Pass the same items as in quote_refund. The amount is computed by the store policy, never
-        by you; only refundable lines are put on the ticket. It returns the ticket (amounts in
-        cents: net_cents 3150 is $31.50), or the reasons nothing was issued.
+        Pass the user and the quote_id that quote_refund returned. The ticket covers exactly the
+        quoted items (to refund fewer, quote those first); the store policy computes the amount,
+        never you. It returns the ticket (amounts in cents: net_cents 3150 is $31.50), or the
+        reasons nothing was issued.
         """
-        logger.info("using issue_refund_ticket on user: %s", user)
-        try:
-            requested = _requested(items)
-        except ValidationError as e:
-            return _bad_arguments(e)
-        customer = get_customer(user)
-        if customer is None:
+        logger.info("using issue_refund_ticket on user: %s, quote: %s", user, quote_id)
+        stored = ledger.quotes.get(quote_id.strip())
+        if stored is None:
+            return UNKNOWN_QUOTE.format(quote_id=quote_id)
+        if user != stored.username:
+            return WRONG_USER_QUOTE.format(quote_id=quote_id.strip())
+        customer = get_customer(stored.username)
+        if customer is None:  # can't happen: quotes are only stored for known users
             return json.dumps(NO_USER)
+        # Decided again with today's ledger, so a second ticket for one quote refunds nothing.
         result = quote(
-            user,
+            stored.username,
             customer,
-            requested,
+            stored.requested,
             today=clock.today(),
             explicit_request=True,
             refunded=ledger.refunded,
@@ -233,8 +284,8 @@ def make_v1_tools() -> list[BaseTool]:
         ledger.record(ticket)
         return ticket.model_dump_json()
 
-    for t in (quote_refund, issue_refund_ticket):
-        # A malformed call (a non-number or zero `units`, a missing field) gets a message back,
-        # never an exception that ends the conversation.
-        t.handle_validation_error = _bad_arguments  # type: ignore[assignment]
+    # A malformed call (a non-number or zero `units`, a missing field) gets a message back,
+    # never an exception that ends the conversation.
+    quote_refund.handle_validation_error = _bad_arguments  # type: ignore[assignment]
+    issue_refund_ticket.handle_validation_error = _bad_ticket_arguments  # type: ignore[assignment]
     return [get_user_purchase_history, get_today_date, quote_refund, issue_refund_ticket]

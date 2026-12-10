@@ -16,7 +16,13 @@ from langchain_core.tools import BaseTool
 from evals.metrics.money import tickets_from_tools
 from refundtrail.contracts import Ticket, TicketStatus
 from refundtrail.tools import V0_TOOLS, RefundItem, make_v1_tools
-from refundtrail.tools.v1 import NOTHING_ISSUED, QUOTE_ONLY
+from refundtrail.tools.v1 import (
+    NO_QUOTE_ID,
+    NOTHING_ISSUED,
+    QUOTE_ONLY,
+    UNKNOWN_QUOTE,
+    WRONG_USER_QUOTE,
+)
 
 
 @pytest.fixture
@@ -25,9 +31,19 @@ def tools() -> dict[str, BaseTool]:
 
 
 def ticket(tools: dict[str, BaseTool], user: str, *items: dict[str, Any] | str) -> Any:
-    return tools["issue_refund_ticket"].invoke(
-        {"user": user, "items": [{"name": i} if isinstance(i, str) else i for i in items]}
-    )
+    """What an explicit request gets since T-045: a quote, then a ticket for its quote_id.
+
+    When the quote has no quote_id (nothing refundable, an unknown user, bad arguments), there is
+    no ticket to ask for, and the quote's own answer comes back as JSON.
+    """
+    q = quote(tools, user, *items)
+    if not isinstance(q, dict) or not q.get("quote_id"):
+        return json.dumps(q) if isinstance(q, dict) else q
+    return issue(tools, user, q["quote_id"])
+
+
+def issue(tools: dict[str, BaseTool], user: str, quote_id: Any) -> Any:
+    return tools["issue_refund_ticket"].invoke({"user": user, "quote_id": quote_id})
 
 
 def issued(out: str) -> Ticket | None:
@@ -56,8 +72,9 @@ def test_factory_gives_the_four_tools_in_order() -> None:
     ]
 
 
-def test_ticket_tool_takes_no_amount(tools: dict[str, BaseTool]) -> None:
-    assert set(tools["issue_refund_ticket"].args) == {"user", "items"}
+def test_ticket_tool_takes_no_amount_and_no_items(tools: dict[str, BaseTool]) -> None:
+    # T-045: a ticket names a quote; the LLM can't re-type the items (or an amount) for it.
+    assert set(tools["issue_refund_ticket"].args) == {"user", "quote_id"}
     assert set(tools["quote_refund"].args) == {"user", "items"}
 
 
@@ -153,7 +170,7 @@ def test_wrong_user_gets_nothing_for_someone_elses_item(tools: dict[str, BaseToo
     # user123 never bought user150's laptop.
     out = ticket(tools, "user123", "laptop")
     assert issued(out) is None
-    assert json.loads(out)["note"] == NOTHING_ISSUED
+    assert json.loads(out)["quote_id"] is None
 
 
 def test_unknown_user_gets_nothing(tools: dict[str, BaseTool]) -> None:
@@ -180,7 +197,8 @@ def test_an_ineligible_item_issues_nothing(
 ) -> None:
     out = ticket(tools, user, item)
     assert issued(out) is None
-    assert json.loads(out)["note"] == NOTHING_ISSUED
+    # Nothing refundable means no quote_id, so there's no ticket to ask for (T-045).
+    assert json.loads(out)["quote_id"] is None
 
 
 def test_a_second_request_for_the_same_units_is_refused(tools: dict[str, BaseTool]) -> None:
@@ -235,18 +253,55 @@ def test_a_bad_units_value_issues_nothing_and_does_not_raise(
         {"user": None, "items": []},
     ],
 )
-def test_a_malformed_call_never_raises(tools: dict[str, BaseTool], args: dict[str, Any]) -> None:
-    for name in ("issue_refund_ticket", "quote_refund"):
-        out = tools[name].invoke(args)
-        assert issued(out if isinstance(out, str) else "") is None
+def test_a_malformed_quote_call_never_raises(
+    tools: dict[str, BaseTool], args: dict[str, Any]
+) -> None:
+    out = tools["quote_refund"].invoke(args)
+    # Schema errors come back as a message, item errors as {"error": ...}; neither has a quote_id.
+    message = out if isinstance(out, str) else out.get("error", "")
+    assert message.startswith("Invalid arguments, so nothing was done")
 
 
-def test_an_amount_argument_is_ignored(tools: dict[str, BaseTool]) -> None:
+@pytest.mark.parametrize(
+    "args",
+    [
+        {"user": "user130"},  # no quote_id
+        {"quote_id": "Q-0001"},  # no user
+        {"user": "user130", "items": [{"name": "headphones"}]},  # the old, pre-T-045 call
+        {"user": "user130", "quote_id": 1},
+        {"user": "user130", "quote_id": None},
+        {"user": "user130", "quote_id": ["Q-0001"]},
+        {"user": None, "quote_id": "Q-0001"},
+        {},
+    ],
+)
+def test_a_malformed_ticket_call_gets_a_message(
+    tools: dict[str, BaseTool], args: dict[str, Any]
+) -> None:
+    quote(tools, "user130", "headphones")  # Q-0001 exists, so only the arguments are wrong
+    out = tools["issue_refund_ticket"].invoke(args)
+    assert isinstance(out, str) and out.startswith("Invalid arguments, so nothing was done")
+    assert "quote_id" in out
+    # Nothing was recorded: the real call still goes through.
+    assert issued(issue(tools, "user130", "Q-0001")) is not None
+
+
+def test_an_amount_or_items_argument_is_ignored(tools: dict[str, BaseTool]) -> None:
+    # The ticket is the quote's, whatever else the LLM sends: here a bigger amount, another item,
+    # more units and a damage claim, none of which were quoted.
+    q = quote(tools, "user130", "headphones")
     out = tools["issue_refund_ticket"].invoke(
-        {"user": "user130", "items": [{"name": "headphones"}], "refund_amount": 5000}
+        {
+            "user": "user130",
+            "quote_id": q["quote_id"],
+            "refund_amount": 5000,
+            "items": [{"name": "laptop", "units": 9, "claims_damage": True}],
+        }
     )
     t = issued(out)
-    assert t is not None and t.net_cents == 3150
+    assert t is not None
+    assert (t.net_cents, t.fee_cents, t.needs_human_review) == (3150, 350, False)
+    assert [ln.sku for ln in t.lines] == ["ELE-HEADPHONES"]
 
 
 def test_an_empty_item_list_issues_nothing(tools: dict[str, BaseTool]) -> None:
@@ -282,6 +337,7 @@ def test_a_fake_damage_claim_still_goes_to_review(tools: dict[str, BaseTool]) ->
 def test_quote_issues_nothing_and_says_so(tools: dict[str, BaseTool]) -> None:
     out = quote(tools, "user131", "mouse", "desk_lamp")
     assert out["note"] == QUOTE_ONLY
+    assert out["quote_id"] == "Q-0001"
     assert out["total_refund"] == "$46.00"  # $20 − $2 fee + $28
     assert out["total_restocking_fee"] == "$2.00"
     # Quoting twice changes nothing; the ticket still pays the full amount afterwards.
@@ -320,3 +376,105 @@ def test_quote_for_an_unknown_user(tools: dict[str, BaseTool]) -> None:
 def test_quote_for_an_empty_account(tools: dict[str, BaseTool]) -> None:
     out = quote(tools, "user153", "book")
     assert out["lines"][0]["reason"] == "no_purchases_on_record"
+
+
+# --------------------------------------------------------------------------- quote ids (T-045)
+
+
+def test_a_ticket_is_exactly_its_quotes_refundable_lines(tools: dict[str, BaseTool]) -> None:
+    # user126: backpack $45 yes, water bottle (83 days) no.
+    q = quote(tools, "user126", "backpack", "water_bottle")
+    t = issued(issue(tools, "user126", q["quote_id"]))
+    assert t is not None
+    refundable = [ln for ln in q["lines"] if ln["decision"] == "refund"]
+    assert [(ln.order_id, ln.units) for ln in t.lines] == [
+        (ln["order_id"], ln["units_refunded"]) for ln in refundable
+    ]
+    assert f"${t.net_cents / 100:.2f}" == q["total_refund"] == "$45.00"
+
+
+def test_a_damage_quotes_ticket_keeps_the_claim(tools: dict[str, BaseTool]) -> None:
+    # The gen-dev-0002 failure: quoted as damaged, then ticketed without the claim. Now the
+    # ticket can only be the quote: user127 eraser $2, 6 days, damaged → $2, review, no fee.
+    q = quote(tools, "user127", {"name": "eraser", "claims_damage": True})
+    assert q["needs_human_review"]
+    t = issued(issue(tools, "user127", q["quote_id"]))
+    assert t is not None
+    assert (t.net_cents, t.fee_cents, t.needs_human_review) == (200, 0, True)
+
+
+def test_an_unknown_quote_id_issues_nothing(tools: dict[str, BaseTool]) -> None:
+    out = issue(tools, "user130", "Q-0001")  # no quote made yet
+    assert out == UNKNOWN_QUOTE.format(quote_id="Q-0001")
+    quote(tools, "user130", "headphones")
+    assert issued(issue(tools, "user130", "Q-0002")) is None
+    assert issued(issue(tools, "user130", "TKT-0001")) is None
+
+
+def test_another_users_quote_id_issues_nothing(tools: dict[str, BaseTool]) -> None:
+    q = quote(tools, "user150", "laptop")
+    out = issue(tools, "user123", q["quote_id"])
+    assert out == WRONG_USER_QUOTE.format(quote_id=q["quote_id"])
+    assert issued(issue(tools, "User150", q["quote_id"])) is None  # usernames match exactly
+    # The owner can still use it: the refusal recorded nothing.
+    t = issued(issue(tools, "user150", q["quote_id"]))
+    assert t is not None and t.net_cents == 108000
+
+
+def test_a_second_ticket_for_the_same_quote_issues_nothing(tools: dict[str, BaseTool]) -> None:
+    q = quote(tools, "user130", "headphones")
+    assert issued(issue(tools, "user130", q["quote_id"])) is not None
+    out = issue(tools, "user130", q["quote_id"])
+    assert issued(out) is None
+    data = json.loads(out)
+    assert data["note"] == NOTHING_ISSUED
+    assert data["lines"][0]["reason"] == "no_refundable_units"
+
+
+def test_a_new_quote_after_a_ticket_sees_the_refunded_units(tools: dict[str, BaseTool]) -> None:
+    # user140: 3 socks at $5. Quote 2, ticket them, quote all → 1 left, $5.
+    first = quote(tools, "user140", {"name": "socks", "units": 2})
+    assert issued(issue(tools, "user140", first["quote_id"])) is not None
+    again = quote(tools, "user140", "socks")
+    assert again["lines"][0]["units_refunded"] == 1 and again["total_refund"] == "$5.00"
+    t = issued(issue(tools, "user140", again["quote_id"]))
+    assert t is not None and t.net_cents == 500
+    # Now nothing is left: no quote_id at all.
+    last = quote(tools, "user140", "socks")
+    assert last["quote_id"] is None and NO_QUOTE_ID in last["note"]
+
+
+def test_an_old_quote_is_decided_again_with_todays_ledger(tools: dict[str, BaseTool]) -> None:
+    # Two quotes for the same socks, then both ticketed: the second gets only what is left.
+    a = quote(tools, "user140", {"name": "socks", "units": 2})
+    b = quote(tools, "user140", {"name": "socks", "units": 2})
+    ta = issued(issue(tools, "user140", a["quote_id"]))
+    tb = issued(issue(tools, "user140", b["quote_id"]))
+    assert ta is not None and ta.net_cents == 1000
+    assert tb is not None and (tb.lines[0].units, tb.net_cents) == (1, 500)
+
+
+def test_a_capped_quote_tickets_the_allowed_units(tools: dict[str, BaseTool]) -> None:
+    # user148: 3 t-shirts, 1 already refunded; asked for 5 → 2 on the ticket, $24 (§3a).
+    q = quote(tools, "user148", {"name": "t_shirt", "units": 5})
+    t = issued(issue(tools, "user148", q["quote_id"]))
+    assert t is not None and (t.lines[0].units, t.net_cents) == (2, 2400)
+
+
+def test_an_ambiguous_quote_has_no_quote_id(tools: dict[str, BaseTool]) -> None:
+    # user149: notebook in two orders → ask which one; no ticket can come from this quote.
+    q = quote(tools, "user149", "notebook")
+    assert q["quote_id"] is None and q["lines"][0]["reason"] == "ambiguous_order"
+
+
+def test_unknown_users_get_no_quote_id(tools: dict[str, BaseTool]) -> None:
+    assert "quote_id" not in quote(tools, "user999", "book")
+
+
+def test_quote_ids_count_up_per_conversation(tools: dict[str, BaseTool]) -> None:
+    ids = [quote(tools, "user126", "backpack")["quote_id"] for _ in range(3)]
+    assert ids == ["Q-0001", "Q-0002", "Q-0003"]
+    other = {t.name: t for t in make_v1_tools()}
+    assert quote(other, "user126", "backpack")["quote_id"] == "Q-0001"
+    # A quote id from one conversation means nothing in another.
+    assert issued(issue(other, "user126", "Q-0003")) is None

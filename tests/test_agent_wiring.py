@@ -190,3 +190,26 @@ def test_v1_prompt_has_no_amount_argument_or_policy_table() -> None:
     text = prompts.load_prompt("v1")
     assert "refund_amount" not in text and "calculate_right_refund" not in text
     assert "15 days" not in text  # the windows live in code now
+
+
+def test_v1_prompt_issues_on_an_explicit_request_without_confirming() -> None:
+    # T-045: 13 dev cases quoted and then asked "Would you like me to proceed?".
+    text = prompts.load_prompt("v1")
+    for needle in (
+        "issue_refund_ticket with the quote_id",
+        "in the same turn",
+        "Do not ask the customer to confirm",
+        "issue_refund_ticket(user, quote_id)",
+    ):
+        assert needle in text
+    assert "issue_refund_ticket(user, items)" not in text
+
+
+def test_v1_prompt_still_quotes_only_for_a_question() -> None:
+    text = prompts.load_prompt("v1")
+    assert "A question is not a request." in text and "but NO ticket" in text
+
+
+def test_v1_ticket_tool_takes_a_quote_id() -> None:
+    ticket = next(t for t in tools_for("v1") if t.name == "issue_refund_ticket")
+    assert set(ticket.args) == {"user", "quote_id"}
