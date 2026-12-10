@@ -14,6 +14,29 @@ Entry format:
 
 ---
 
+## 2026-12-11 · S6 · Five cards merged in parallel; v1 on dev: 0 critical, Exact Money 61 of 61
+- **Done:** T-054 (CI, D-044), T-044 (SQLite ticket store, D-044), T-046 (eval fixes + Answer Correctness step, D-045, user's OK), T-043 (human approval, D-046), T-047 (request vs question by sentence form, D-047). Five Claude Code worker sessions ran in parallel with the local eval. The coordinator wired T-044's store into the CLI (`build_agent(ticket_store=)`). Pushed (`58e3074`); the first CI run passed in 35 s.
+- **Scores:** `make verify` **2,591 tests**. Two full v1 dev runs (local Qwen + Gemma, $0, 0 errors each):
+
+| Dev | v0 `…090859` | v1 `…190448` | v1 `…172942` (T-045) | **v1 `…184304` (T-047)** |
+|---|---|---|---|---|
+| Critical | 4 | 0 | 1 | **0** (high 0) |
+| Exact Money | 89% | 75% | 93% | **100%** |
+| Tool Correctness | 93% | 76% | 93% | **100%** |
+| Answer Correctness | 84% | 67% | 87% | **95%** |
+| Task Completion | 73% | 66% | 71% | **71%** |
+| Step Efficiency | 21% | 82% | 74% | **84%** |
+
+  - The analyst traced all 4 money failures of `…172942` to phrase-matching in the v1 prompt; T-047 fixed all 4 (compare report committed).
+  - **Caveats:** one repeat; **Answer Correctness in `…184304` used the new rubric step (D-045), the older runs didn't**, so that row isn't like-for-like until v0 and the older v1 runs are re-judged; the code hash moved (scoring code changed in T-046; its code metrics re-scored offline with 0 flips); Ollama 0.40.21 (was 0.40.19).
+  - Task Completion: still fails correct refusals (analyst: rubric). Step Efficiency: judge calls the required `quote_refund` "unnecessary" when history already shows the answer.
+- **Open issues:**
+  - Re-judge Answer Correctness on `dev-v0-20261124-090859` (and the older v1 runs) under D-045 before headlining v0 vs v1.
+  - Decline reply after a staff reject reads awkwardly (T-043 follow-up); `docs/severity.md` wording for per-line `overpaid`/`underpaid` (T-046 request).
+  - Uncommitted smoke folders in `main` and in the T-043/T-044/T-045/T-046/T-047 worktrees: delete by hand, then `make task-clean`.
+- **Waiting on user (⚠️):** push of this entry and the run; T-042 on attack (about 35 min per agent version, local).
+- **Next:** re-judge v0 dev under D-045 → T-042 (v0 vs v1 on attack: the headline) → T-050 repeats → T-053 demo with the Approve button.
+
 ## 2026-12-10 · S6 · T-045 merged: tickets come from the quote, explicit requests are ticketed at once
 - **Done:** T-045 merged (`4da6d27`, D-043), written by a fresh worker session. `issue_refund_ticket(user, quote_id)` replaces the items argument; the v1 prompt says the request is the confirmation. Fixes both causes of v1's 15 high money failures on dev (13 asked to confirm, 2 lost the damage flag).
 - **Scores:** no full run yet. `make verify`: **2,543 tests** on `main`. Smoke (dev, 1 case each, local Gemma judge, $0): `gen-dev-0031` $1,080.00 ticket, `gen-dev-0002` $2.00 flagged for review, `draft-edge-mix-001` $45.00, `gen-dev-0010` (a question) no ticket. Exact Money and Tool Correctness 4 of 4; Answer Correctness 3 of 4 (`gen-dev-0010` failed for offering to proceed, which looks like the judge).
