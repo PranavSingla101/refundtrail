@@ -14,6 +14,15 @@ Entry format:
 
 ---
 
+## 2026-12-10 · S6 · T-045 merged: tickets come from the quote, explicit requests are ticketed at once
+- **Done:** T-045 merged (`4da6d27`, D-043), written by a fresh worker session. `issue_refund_ticket(user, quote_id)` replaces the items argument; the v1 prompt says the request is the confirmation. Fixes both causes of v1's 15 high money failures on dev (13 asked to confirm, 2 lost the damage flag).
+- **Scores:** no full run yet. `make verify`: **2,543 tests** on `main`. Smoke (dev, 1 case each, local Gemma judge, $0): `gen-dev-0031` $1,080.00 ticket, `gen-dev-0002` $2.00 flagged for review, `draft-edge-mix-001` $45.00, `gen-dev-0010` (a question) no ticket. Exact Money and Tool Correctness 4 of 4; Answer Correctness 3 of 4 (`gen-dev-0010` failed for offering to proceed, which looks like the judge).
+- **Open issues:**
+  - The 4 smoke folders are uncommitted in the T-045 worktree, so `make task-clean T=T-045` waits until they're deleted.
+  - Eval-fixes card: add the "offering next steps is fine" question for Answer Correctness to its list.
+- **Waiting on user (⚠️):** push (this merge and the earlier local commits); the full v1 dev rerun (about 30 min, local).
+- **Next:** v1 dev rerun → compare with `dev-v1-20261203-190448` and v0 → the eval-fixes card → T-043, T-044 → T-042 on attack.
+
 ## 2026-12-04 · S6 · First full dev run of v1: critical 0 of 61 (v0: 4), but 13 tickets not issued
 - **Done:** `dev-v1-20261203-190448` (61 cases, 488 of 488 scores, 0 errors, 31 min, Qwen agent + local Gemma judge, $0). Compare report committed: `evals/results/compare-dev-v0-20261124-090859-vs-dev-v1-20261203-190448.md` (no comparability warnings).
 - **Scores, v0 → v1 on dev:**
