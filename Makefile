@@ -6,15 +6,21 @@ SHELL := /bin/bash
 export DEEPEVAL_TELEMETRY_OPT_OUT := 1
 .DEFAULT_GOAL := help
 
-SET   ?= dev
-JUDGE ?=
-N     ?= 3
-CASE  ?=
-AGENT ?= v0
-WT_ROOT ?= ../refundtrail-wt
+SET         ?= dev
+JUDGE       ?=
+N           ?= 3
+CASE        ?=
+CASES       ?=
+FAILED_FROM ?=
+NO_JUDGE    ?=
+AGENT       ?= v0
+WT_ROOT     ?= ../refundtrail-wt
 
-JUDGE_ARG := $(if $(JUDGE),--judge $(JUDGE),)
-CASE_ARG  := $(if $(CASE),--case $(CASE),)
+JUDGE_ARG       := $(if $(JUDGE),--judge $(JUDGE),)
+CASE_ARG        := $(if $(CASE),--case $(CASE),)
+CASES_ARG       := $(if $(CASES),--cases $(CASES),)
+FAILED_FROM_ARG := $(if $(FAILED_FROM),--failed-from $(FAILED_FROM),)
+NO_JUDGE_ARG    := $(if $(filter-out 0 false no,$(NO_JUDGE)),--no-judge,)
 
 # Fail with a friendly message when a target's code hasn't been built yet.
 need = @test -e $(1) || { echo "⏳ $(1) doesn't exist yet. It's built in card $(2) (see PLAN.md)."; exit 1; }
@@ -46,13 +52,13 @@ test: ## pytest (no LLM calls)
 
 verify: lint test ## Lint + tests: the hard gate for merging
 
-eval-smoke: ## 1 case, all metrics (workers: JUDGE=local). Optional CASE=<id>, AGENT=v1
+eval-smoke: ## 1 case, all metrics (workers: JUDGE=local). Optional CASE=<id>, AGENT=v1, NO_JUDGE=1
 	$(call need,evals/run_all.py,T-032)
-	scripts/with_lock.sh uv run python -m evals.run_all --set $(SET) --agent $(AGENT) --limit 1 $(JUDGE_ARG) $(CASE_ARG)
+	scripts/with_lock.sh uv run python -m evals.run_all --set $(SET) --agent $(AGENT) --limit 1 $(JUDGE_ARG) $(CASE_ARG) $(NO_JUDGE_ARG)
 
-eval: ## Full run on SET (dev|heldout|attack|video), AGENT (v0|v1). Coordinator only
+eval: ## Run SET (dev|heldout|attack|video), AGENT (v0|v1). Optional CASES=, FAILED_FROM=, NO_JUDGE=1. Coordinator only
 	$(call need,evals/run_all.py,T-032)
-	scripts/with_lock.sh uv run python -m evals.run_all --set $(SET) --agent $(AGENT) $(JUDGE_ARG)
+	scripts/with_lock.sh uv run python -m evals.run_all --set $(SET) --agent $(AGENT) $(JUDGE_ARG) $(CASE_ARG) $(CASES_ARG) $(FAILED_FROM_ARG) $(NO_JUDGE_ARG)
 
 eval-repeat: ## N repeats per case on SET (for pass^k)
 	$(call need,evals/run_all.py,T-050)

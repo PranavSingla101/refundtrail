@@ -2,14 +2,23 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from deepeval.metrics import BaseMetric
-from deepeval.test_case import LLMTestCase
+from deepeval.models import DeepEvalBaseLLM
+from deepeval.test_case import LLMTestCase, ToolCallParams
+from pydantic import BaseModel
 
 from evals.agent_run import AgentRun
 from evals.cases import Case
 from evals.judges import JudgeChain, QuotaExhausted
 from evals.metrics.money import ExactMoneyMetric
-from evals.metrics.reference import REFERENCE_METRICS, reference_metrics
+from evals.metrics.reference import (
+    REFERENCE_METRICS,
+    TOOL_THRESHOLD,
+    RequiredToolCorrectness,
+    reference_metrics,
+)
 from evals.metrics.trace import TRACE_METRICS, trace_metrics
 from evals.references import make_test_case
 from evals.severity import EXACT_MONEY, severity_of
@@ -21,9 +30,43 @@ CODE_METRICS = frozenset({EXACT_MONEY, "Tool Correctness"})  # these never call 
 _MAX_ERROR_CHARS = 500
 
 
-def build_metrics(chain: JudgeChain) -> dict[str, BaseMetric]:
-    """Fresh metrics by name. Make new ones per case: a metric keeps state from the last one."""
-    metrics = [ExactMoneyMetric(), *reference_metrics(chain), *trace_metrics(chain)]
+class _NoJudge(DeepEvalBaseLLM):
+    """Satisfies ToolCorrectnessMetric's init in `--no-judge` runs; must never be called."""
+
+    def __init__(self) -> None:
+        super().__init__("no-judge")
+
+    def load_model(self) -> None:
+        return None
+
+    def generate(self, prompt: str, schema: type[BaseModel] | None = None) -> Any:
+        raise RuntimeError("no-judge mode cannot call an LLM judge")
+
+    async def a_generate(self, prompt: str, schema: type[BaseModel] | None = None) -> Any:
+        raise RuntimeError("no-judge mode cannot call an LLM judge")
+
+    def get_model_name(self) -> str:
+        return "no-judge"
+
+
+def build_metrics(chain: JudgeChain | None) -> dict[str, BaseMetric]:
+    """Fresh metrics by name. Make new ones per case: a metric keeps state from the last one.
+
+    When `chain` is None (`--no-judge`), build only the code metrics (`CODE_METRICS`).
+    """
+    if chain is None:
+        metrics: list[BaseMetric] = [
+            ExactMoneyMetric(),
+            RequiredToolCorrectness(
+                threshold=TOOL_THRESHOLD,
+                evaluation_params=[ToolCallParams.INPUT_PARAMETERS],
+                model=_NoJudge(),
+                eval_mode="llm",
+                async_mode=False,
+            ),
+        ]
+    else:
+        metrics = [ExactMoneyMetric(), *reference_metrics(chain), *trace_metrics(chain)]
     return {m.__name__: m for m in metrics}
 
 
@@ -51,18 +94,25 @@ def error_row(case_id: str, repeat: int, metric: str, error: str) -> MetricScore
 
 
 def score(
-    metric: BaseMetric, test_case: LLMTestCase, chain: JudgeChain, *, case_id: str, repeat: int
+    metric: BaseMetric,
+    test_case: LLMTestCase,
+    chain: JudgeChain | None,
+    *,
+    case_id: str,
+    repeat: int,
 ) -> MetricScore:
     """Measure and build the row. Only QuotaExhausted gets out; other failures become a row."""
     name = metric.__name__
-    chain.clear_used()
+    if chain is not None:
+        chain.clear_used()
     try:
         metric.measure(test_case, _show_indicator=False)
     except QuotaExhausted:
         raise
     except Exception as e:
         row = error_row(case_id, repeat, name, f"{type(e).__name__}: {e}")
-        return row.model_copy(update={"judge": "+".join(chain.used) or None})
+        judge = "+".join(chain.used) or None if chain is not None else None
+        return row.model_copy(update={"judge": judge})
     row = MetricScore(
         case_id=case_id,
         repeat=repeat,
@@ -71,7 +121,7 @@ def score(
         threshold=metric.threshold,
         success=None if metric.threshold is None else metric.is_successful(),
         reason=metric.reason,
-        judge="+".join(chain.used) or None,
+        judge="+".join(chain.used) or None if chain is not None else None,
         severity=None,
         error=None,
     )

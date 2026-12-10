@@ -40,20 +40,49 @@ class CannotRun(Exception):
 
 
 def select(cases: Sequence[Case], selection: str) -> list[Case]:
-    """The cases a run covers: "all", "limit=N" or "case=ID" (stored, so a resume matches)."""
+    """The cases a run covers: "all", "limit=N", "case=ID" or "cases=ID1,ID2"."""
     kind, _, value = selection.partition("=")
     if kind == "case":
         found = [c for c in cases if c.id == value]
         if not found:
             raise CannotRun(f"no case {value!r} in this set")
         return found
+    if kind == "cases":
+        ids = list(dict.fromkeys(cid.strip() for cid in value.split(",") if cid.strip()))
+        if not ids:
+            raise CannotRun("no case ids given")
+        by_id = {c.id: c for c in cases}
+        missing = [cid for cid in ids if cid not in by_id]
+        if missing:
+            raise CannotRun(f"unknown case id(s) in this set: {', '.join(missing)}")
+        return [by_id[cid] for cid in ids]
     return list(cases[: int(value)]) if kind == "limit" else list(cases)
+
+
+def failed_cases_from(run_id: str, set_name: str, *, results_dir: Path | None = None) -> list[str]:
+    """Case ids that had any failing or errored metric in `run_id`."""
+    try:
+        source = RunStore.load(results_dir or RESULTS_DIR, run_id)
+    except FileNotFoundError as e:
+        raise CannotRun(str(e)) from e
+    if source.meta.set_name != set_name:
+        raise CannotRun(f"{run_id} is on set {source.meta.set_name!r}, not {set_name!r}")
+    failed = sorted(
+        {
+            row.case_id
+            for row in source.scores.values()
+            if row.success is False or row.error is not None
+        }
+    )
+    if not failed:
+        raise CannotRun(f"{run_id} has no failing or errored cases")
+    return failed
 
 
 def new_run(
     settings: Settings,
     set_name: str,
-    chain: JudgeChain,
+    chain: JudgeChain | None,
     *,
     selection: str,
     repeats: int = 1,
@@ -63,9 +92,13 @@ def new_run(
 ) -> RunStore:
     """Check the setup and create the run's folder."""
     require_budget(settings, [settings.agent_model])
-    judges = provenance.judge_digests(settings, [j.name for j in chain.judges], digest)
+    judges = (
+        provenance.judge_digests(settings, [j.name for j in chain.judges], digest)
+        if chain is not None
+        else ""
+    )
     started = utc_now()
-    tail = "" if selection == "all" else "-part"
+    tail = "" if selection == "all" and chain is not None else "-part"
     meta = RunMeta(
         run_id=f"{set_name}-{version}-{started:%Y%m%d-%H%M%S}{tail}",
         set_name=set_name,
@@ -73,7 +106,7 @@ def new_run(
         prompt_hash=prompt_hash(version),
         agent_model=settings.agent_model,
         agent_model_digest=digest(settings, settings.agent_model),
-        judges=judge_infos(chain),
+        judges=judge_infos(chain) if chain is not None else (),
         versions=provenance.run_versions(set_name, version, selection, judges),
         pinned_today=settings.today,
         seed=settings.agent_seed,
@@ -94,7 +127,7 @@ def open_run(
     *,
     results_dir: Path = RESULTS_DIR,
     digest: provenance.Digest = provenance.model_digest,
-) -> tuple[RunStore, list[Case], JudgeChain, RunAgent]:
+) -> tuple[RunStore, list[Case], JudgeChain | None, RunAgent]:
     """Load a stopped run, refusing when its setup has changed: half a run each isn't a run."""
     try:
         store = RunStore.load(results_dir, run_id)
@@ -104,7 +137,7 @@ def open_run(
     version = meta.versions[provenance.AGENT_VERSION]
     rescored = provenance.RESCORED_FROM in meta.versions
     models = [j.model for j in meta.judges]
-    chain = chain_of(settings, models)
+    chain = chain_of(settings, models) if models else None
     if not rescored:
         require_budget(settings, [settings.agent_model])
     now = provenance.run_versions(
@@ -127,10 +160,12 @@ def open_run(
 
 
 def memory_swaps(
-    settings: Settings, chain: JudgeChain, free: Callable[[Settings, str], None] = unload
+    settings: Settings, chain: JudgeChain | None, free: Callable[[Settings, str], None] = unload
 ) -> dict[str, Callable[[], None]]:
     """How the runner frees the agent's and the judges' memory. Nothing to do for a cloud judge,
-    or when the judge is the agent's own model."""
+    in `--no-judge` mode, or when the judge is the agent's own model."""
+    if chain is None:
+        return {"free_agent": lambda: None, "free_judges": lambda: None}
     judges = [j.name for j in chain.judges if not is_cloud(j.name)]
     judges = [m for m in judges if m != settings.agent_model]
 
@@ -172,6 +207,17 @@ def _args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--repeat", type=_positive, default=1)
     parser.add_argument("--limit", type=_positive, help="only the first N cases")
     parser.add_argument("--case", help="only this case id (wins over --limit)")
+    parser.add_argument("--cases", help="comma-separated case ids (wins over --limit)")
+    parser.add_argument(
+        "--failed-from",
+        metavar="RUN_ID",
+        help="only the cases that failed or errored in RUN_ID",
+    )
+    parser.add_argument(
+        "--no-judge",
+        action="store_true",
+        help="score code metrics only (Exact Money, Tool Correctness); never load a judge",
+    )
     parser.add_argument("--resume", metavar="RUN_ID", help="finish a stopped run")
     parser.add_argument(
         "--agent",
@@ -180,6 +226,25 @@ def _args(argv: Sequence[str] | None) -> argparse.Namespace:
         help="agent version: tools and prompt (a resume uses the run's own)",
     )
     return parser.parse_args(argv)
+
+
+def _selection(args: argparse.Namespace, *, results_dir: Path) -> str:
+    chosen = [args.case is not None, args.cases is not None, args.failed_from is not None]
+    if sum(chosen) > 1:
+        raise CannotRun("pass only one of --case, --cases, or --failed-from")
+    if args.case is not None:
+        return f"case={args.case}"
+    if args.cases is not None:
+        ids = list(dict.fromkeys(cid.strip() for cid in args.cases.split(",") if cid.strip()))
+        if not ids:
+            raise CannotRun("no case ids given")
+        return f"cases={','.join(ids)}"
+    if args.failed_from is not None:
+        ids = failed_cases_from(args.failed_from, args.set_name, results_dir=results_dir)
+        return f"cases={','.join(ids)}"
+    if args.limit is not None:
+        return f"limit={args.limit}"
+    return "all"
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -191,13 +256,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.resume:
             store, cases, chain, run_agent = open_run(settings, args.resume)
         else:
-            selection = "all"
-            if args.case:
-                selection = f"case={args.case}"
-            elif args.limit:
-                selection = f"limit={args.limit}"
+            selection = _selection(args, results_dir=RESULTS_DIR)
             cases = select(load_cases(provenance.dataset_path(args.set_name)), selection)
-            chain = make_judge(settings, args.judge)
+            chain = None if args.no_judge else make_judge(settings, args.judge)
             store = new_run(
                 settings,
                 args.set_name,
