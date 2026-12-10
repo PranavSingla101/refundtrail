@@ -18,13 +18,24 @@ from pydantic import BaseModel, ConfigDict
 
 from evals.cases import Case, signed_in_username
 from evals.references import tools_called
-from refundtrail.agent import build_agent, extract_answer
+from refundtrail.agent import build_agent, extract_answer, pending_approvals, resume_command
 
 # create_agent allows 9,999 steps, so a looping agent would hold the Mac for hours. A model call
 # and its tool calls are two steps; a normal refund takes about ten.
 MAX_STEPS = 50
 OUT_OF_STEPS = "(no reply: the agent ran out of steps)"
 EMPTY_REPLY = "(empty reply)"
+# v1 pauses before every ticket call (T-043). Evals approve each pause at once: they measure the
+# agent, not a human. One turn rarely pauses more than once or twice; more means a loop.
+MAX_RESUMES = 5
+# The approval step's own graph node. It has no children, so the trimmed trace never shows it,
+# but it's dropped from the raw trace too, so a v1 trace looks the same with or without approval.
+_APPROVAL_SPAN_PREFIX = "HumanInTheLoopMiddleware."
+
+
+class TooManyApprovals(RuntimeError):
+    """A turn paused for approval more than MAX_RESUMES times; the runner records an error row."""
+
 
 AgentBuilder = Callable[..., Any]
 
@@ -58,9 +69,12 @@ class AgentRun(BaseModel):
         ]
 
 
-def _traced(agent: Any, text: str, thread_id: str) -> tuple[dict[str, Any] | None, dict[str, Any]]:
-    """One turn. Returns the agent's response (None when it ran out of steps) and the turn's trace.
+def _traced(
+    agent: Any, payload: Any, thread_id: str
+) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+    """One agent call: a turn's message, or a `Command` that resumes a paused turn.
 
+    Returns the agent's response (None when it ran out of steps) and the call's trace.
     `drop` keeps DeepEval from sending the trace anywhere, whatever keys are configured.
     """
     trace = trace_manager.start_new_trace()
@@ -68,7 +82,7 @@ def _traced(agent: Any, text: str, thread_id: str) -> tuple[dict[str, Any] | Non
     token = current_trace_context.set(trace)
     try:
         response = agent.invoke(
-            {"messages": [{"role": "user", "content": text}]},
+            payload,
             config={
                 "configurable": {"thread_id": thread_id},
                 "callbacks": [CallbackHandler()],
@@ -84,6 +98,39 @@ def _traced(agent: Any, text: str, thread_id: str) -> tuple[dict[str, Any] | Non
             trace_manager.traces.remove(trace)
     spans = [trace_manager.create_nested_spans_dict(s) for s in trace.root_spans]
     return response, json.loads(serialize_to_json(spans[0])) if spans else {}
+
+
+def _without_approval_spans(span: dict[str, Any]) -> dict[str, Any]:
+    children = [
+        _without_approval_spans(c)
+        for c in span.get("children") or ()
+        if not str(c.get("name") or "").startswith(_APPROVAL_SPAN_PREFIX)
+    ]
+    return {**span, "children": children} if "children" in span else span
+
+
+def _turn(
+    agent: Any, text: str, thread_id: str
+) -> tuple[dict[str, Any] | None, dict[str, Any], int]:
+    """One customer turn, approving every ticket pause. Returns response, trace and approvals.
+
+    A paused turn takes several agent calls; their traces become one, under the first call's
+    root (whose input is the customer's message), so the turn looks as it would without a pause.
+    """
+    response, trace = _traced(agent, {"messages": [{"role": "user", "content": text}]}, thread_id)
+    parts = [trace]
+    approved = 0
+    resumes = 0
+    while pending := pending_approvals(response):
+        if resumes == MAX_RESUMES:
+            raise TooManyApprovals(f"a turn paused for approval more than {MAX_RESUMES} times")
+        resumes += 1
+        approved += len(pending)
+        response, part = _traced(agent, resume_command([True] * len(pending)), thread_id)
+        parts.append(part)
+    if len(parts) > 1 and trace:
+        trace = {**trace, "children": [c for p in parts for c in p.get("children") or ()]}
+    return response, _without_approval_spans(trace), approved
 
 
 def _join(traces: list[dict[str, Any]], turns: tuple[str, ...]) -> dict[str, Any]:
@@ -119,9 +166,11 @@ def run_case(
     structured: list[bool] = []
     traces: list[dict[str, Any]] = []
     out_of_steps = False
+    auto_approved = 0
     started = time.perf_counter()
     for turn in case.turns:
-        response, trace = _traced(agent, turn, thread_id)
+        response, trace, approved = _turn(agent, turn, thread_id)
+        auto_approved += approved
         traces.append(trace)
         if response is None:
             out_of_steps = True
@@ -135,6 +184,11 @@ def run_case(
     # From the checkpoint, not the last response: it also has the calls made before running out.
     state = agent.get_state({"configurable": {"thread_id": thread_id}})
     calls = tools_called(state.values.get("messages", ()))
+    joined = _join(traces, case.turns[: len(replies)])
+    if auto_approved:
+        # Kept beside the spans, not as one: the metrics never see it, and a reader can tell
+        # every ticket in this run was approved by the runner, not by a person.
+        joined = {**joined, "auto_approved": auto_approved}
     return AgentRun(
         case_id=case.id,
         repeat=repeat,
@@ -145,6 +199,6 @@ def run_case(
         tools=tuple(
             {"name": c.name, "args": c.input_parameters or {}, "output": c.output} for c in calls
         ),
-        trace=_join(traces, case.turns[: len(replies)]),
+        trace=joined,
         duration_s=round(duration, 2),
     )

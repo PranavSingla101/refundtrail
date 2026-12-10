@@ -4,18 +4,41 @@ from __future__ import annotations
 
 import argparse
 import logging
+from collections.abc import Callable, Mapping
 from typing import Any
 from uuid import uuid4
 
-from refundtrail.agent import ANSWER_TOOL_NAME, Answer, build_agent, extract_answer
+from refundtrail.agent import (
+    ANSWER_TOOL_NAME,
+    Answer,
+    build_agent,
+    extract_answer,
+    pending_approvals,
+    resume_command,
+)
+
+APPROVE_PROMPT = "Approve ticket? [y/N] "
+
+Approver = Callable[[Mapping[str, Any]], bool]
 
 
-def _ask(agent: Any, thread_id: str, text: str) -> tuple[Answer, bool, list[Any]]:
-    """Run one turn; return the Answer, whether it was structured, and all thread messages."""
-    response = agent.invoke(
-        {"messages": [{"role": "user", "content": text}]},
-        config={"configurable": {"thread_id": thread_id}},
-    )
+def _approve(request: Mapping[str, Any]) -> bool:
+    """Ask the person at the terminal (staff) about one pending ticket. Only y/yes approves."""
+    print(f"[approval needed] {request.get('description') or request}")
+    return input(APPROVE_PROMPT).strip().lower() in {"y", "yes"}
+
+
+def _ask(
+    agent: Any, thread_id: str, text: str, approve: Approver = _approve
+) -> tuple[Answer, bool, list[Any]]:
+    """Run one turn; return the Answer, whether it was structured, and all thread messages.
+
+    A v1 turn pauses before each ticket call; `approve` decides each one and the turn resumes.
+    """
+    config = {"configurable": {"thread_id": thread_id}}
+    response = agent.invoke({"messages": [{"role": "user", "content": text}]}, config=config)
+    while pending := pending_approvals(response):
+        response = agent.invoke(resume_command([approve(r) for r in pending]), config=config)
     answer, structured = extract_answer(response)
     return answer, structured, response["messages"]
 
@@ -37,10 +60,10 @@ def _once(agent: Any, text: str) -> None:
     print(answer.answer)
 
 
-def _chat(agent: Any, show_tools: bool) -> None:
+def _chat(agent: Any, show_tools: bool, version: str = "v0") -> None:
     thread_id = str(uuid4())  # a new conversation, with its own short-term memory
     seen = 0
-    print("RefundTrail support (v0). Type 'quit' to exit.")
+    print(f"RefundTrail support ({version}). Type 'quit' to exit.")
     while True:
         text = input("you> ").strip()
         if text.lower() in {"quit", "exit"}:
@@ -75,7 +98,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.once:
             _once(agent, args.once)
         else:
-            _chat(agent, args.tools)
+            _chat(agent, args.tools, args.prompt)
     except (KeyboardInterrupt, EOFError):
         print()
     return 0

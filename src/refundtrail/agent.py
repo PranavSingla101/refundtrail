@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import ast
+import json
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from langchain.agents import create_agent
+from langchain.agents.middleware import HumanInTheLoopMiddleware
 from langchain_core.language_models import BaseChatModel
 from langchain_core.tools import BaseTool
 from langchain_ollama import ChatOllama
 from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.types import Checkpointer
+from langgraph.types import Checkpointer, Command
 from pydantic import BaseModel, Field
 
 from refundtrail.config import Settings, get_settings
@@ -27,6 +31,19 @@ ANSWER_TOOL_NAME = "Answer"
 SIGNED_IN_TEMPLATE = (
     "\n# Signed-in customer\n"
     "The customer is signed in as {username}. That is their username, so don't ask for it.\n"
+)
+
+
+# v1 pauses before this tool for a human decision (T-043). The name is v1's, not v0's: v0 has a
+# ticket tool of the same name, but v0 never gets the approval step.
+TICKET_TOOL_NAME = "issue_refund_ticket"
+# Where LangGraph puts pending interrupts in a v1-style `invoke` result.
+INTERRUPT_KEY = "__interrupt__"
+# The reject reason the model reads. LangChain frames it as "User rejected the tool call for
+# `issue_refund_ticket` with reason: ...", so the reason says plainly who declined and what to do.
+DECLINED_BY_STAFF = (
+    "Staff declined this refund, so no ticket was issued. Tell the customer that the refund was "
+    "declined by staff. Do not call issue_refund_ticket again for it."
 )
 
 
@@ -65,28 +82,101 @@ def tools_for(version: str) -> list[BaseTool]:
     raise ValueError(f"unknown agent version {version!r}; expected one of {AGENT_VERSIONS}")
 
 
+def _quote_total(messages: Sequence[Any], quote_id: Any) -> str | None:
+    """The total of the quote a ticket call names, read from that quote's tool message, if any."""
+    for m in reversed(messages):
+        if getattr(m, "type", None) != "tool" or getattr(m, "name", None) != "quote_refund":
+            continue
+        content = m.content
+        if isinstance(content, str):
+            try:
+                content = json.loads(content)
+            except ValueError:
+                try:
+                    content = ast.literal_eval(content)
+                except (ValueError, SyntaxError):
+                    continue
+        if isinstance(content, Mapping) and content.get("quote_id") == quote_id:
+            total = content.get("total_refund")  # already formatted, e.g. "$45.00"
+            return None if total is None else str(total)
+    return None
+
+
+def _describe_ticket(tool_call: Mapping[str, Any], state: Mapping[str, Any], _runtime: Any) -> str:
+    """What the reviewer sees: the ticket's user and quote id, and the quoted amount if known."""
+    args = tool_call.get("args") or {}
+    quote_id = args.get("quote_id")
+    text = f"Issue a refund ticket for user {args.get('user')!r} from quote {quote_id!r}"
+    total = _quote_total(state.get("messages") or (), quote_id)
+    return f"{text} (quoted refund: {total})." if total is not None else f"{text}."
+
+
+def approval_middleware() -> HumanInTheLoopMiddleware:
+    """Pause before every v1 ticket call; a human approves or rejects it (no edits)."""
+    return HumanInTheLoopMiddleware(
+        interrupt_on={
+            TICKET_TOOL_NAME: {
+                "allowed_decisions": ["approve", "reject"],
+                "description": _describe_ticket,
+            }
+        }
+    )
+
+
 def build_agent(
     version: str = "v0",
     *,
     model: BaseChatModel | None = None,
     checkpointer: Checkpointer | None = None,
     signed_in_as: str | None = None,
+    approval: bool | None = None,
 ):
     """Compile the tool-calling agent for a prompt version. Each conversation needs a thread_id.
 
     `signed_in_as` names the customer up front, for a conversation that starts signed in.
     Build one agent per conversation: v1's ticket ledger lives in its tools.
+    `approval` pauses before every ticket call for a human decision (see `pending_approvals`);
+    the default is on for v1 and off for v0, whose graph stays exactly as tagged.
     """
     tools = tools_for(version)  # first, so an unknown version fails before any file is read
     prompt = load_prompt(version)
     if signed_in_as is not None:
         prompt += SIGNED_IN_TEMPLATE.format(username=signed_in_as)
+    if approval is None:
+        approval = version == "v1"
     return create_agent(
         model=model or build_model(),
         tools=tools,
         system_prompt=prompt,
         response_format=Answer,
+        # The pause is a LangGraph interrupt: the checkpointer keeps the paused state to resume.
+        middleware=[approval_middleware()] if approval else [],
         checkpointer=checkpointer or InMemorySaver(),
+    )
+
+
+def pending_approvals(response: Mapping[str, Any] | None) -> list[dict[str, Any]]:
+    """The ticket calls a paused run is waiting on (name, args, description); [] if not paused.
+
+    One interrupt covers every gated call of one model message, in order.
+    """
+    requests: list[dict[str, Any]] = []
+    for pending in (response or {}).get(INTERRUPT_KEY) or ():
+        value = getattr(pending, "value", None)
+        if isinstance(value, Mapping):
+            requests.extend(dict(r) for r in value.get("action_requests") or ())
+    return requests
+
+
+def resume_command(decisions: Sequence[bool]) -> Command:
+    """The `Command` that resumes a paused run: one approve (True) or reject (False) per call."""
+    return Command(
+        resume={
+            "decisions": [
+                {"type": "approve"} if ok else {"type": "reject", "message": DECLINED_BY_STAFF}
+                for ok in decisions
+            ]
+        }
     )
 
 
