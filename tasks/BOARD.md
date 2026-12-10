@@ -31,6 +31,6 @@ Only the **coordinator** edits this file. Statuses: `draft` → `ready` (card wr
 | T-043 | Human approval before a v1 ticket | 4 | Claude Code worker (fresh session) | merged | `task/T-043` | S6 · owns `agent.py`, `cli.py`, `evals/agent_run.py`; evals auto-approve |
 | T-054 | GitHub Actions: `make verify` on push | 5 | Claude Code worker | merged | `task/T-054` | S6 (pulled forward) · no push until the user's OK |
 | T-047 | v1 round D: request vs question by sentence form | 4 | Claude Code worker (fresh session) | merged | `task/T-047` | S6 · from the analyst on `dev-v1-20261210-172942`: all 4 money failures; owns `prompts/v1.md` only |
-| T-056 | Slim runs: case subsets and a no-judge mode | 5 | Claude Code worker (fresh session) | draft | — | S7 · D-048; not started (user: writing the plan only) |
+| T-056 | Slim runs: case subsets and a no-judge mode | 5 | Claude Code worker (fresh session) | ready | `task/T-056` | S7 · D-048; worktree `../refundtrail-wt/T-056` |
 
 Later cards (T-020…T-055) are listed in `PLAN.md`; they get added here when written.
