@@ -30,6 +30,6 @@ Only the **coordinator** edits this file. Statuses: `draft` → `ready` (card wr
 | T-044 | SQLite ticket store, idempotent across sessions | 4 | Claude Code worker (fresh session) | merged | `task/T-044` | S6 · owns `tools/v1.py` + new `ticket_store.py`; default stays in-memory |
 | T-043 | Human approval before a v1 ticket | 4 | Claude Code worker (fresh session) | merged | `task/T-043` | S6 · owns `agent.py`, `cli.py`, `evals/agent_run.py`; evals auto-approve |
 | T-054 | GitHub Actions: `make verify` on push | 5 | Claude Code worker | merged | `task/T-054` | S6 (pulled forward) · no push until the user's OK |
-| T-047 | v1 round D: request vs question by sentence form | 4 | Claude Code worker (fresh session) | ready | `task/T-047` | S6 · from the analyst on `dev-v1-20261210-172942`: all 4 money failures; owns `prompts/v1.md` only |
+| T-047 | v1 round D: request vs question by sentence form | 4 | Claude Code worker (fresh session) | merged | `task/T-047` | S6 · from the analyst on `dev-v1-20261210-172942`: all 4 money failures; owns `prompts/v1.md` only |
 
 Later cards (T-020…T-055) are listed in `PLAN.md`; they get added here when written.
