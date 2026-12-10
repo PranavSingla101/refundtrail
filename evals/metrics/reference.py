@@ -66,10 +66,12 @@ def _amount(value: Any) -> Any:
 def _normalized(call: ToolCall) -> ToolCall:
     """The call with its arguments as the tool reads them, so spelling isn't a wrong argument."""
     params = dict(call.input_parameters or {})
-    if call.name == TICKET_TOOL and "items" in params and "refund_amount" not in params:
-        # A v1 ticket call (v0's always has `refund_amount`, and no `items`): keep only `user`.
-        # The tool recomputes the money from the items, and Exact Money checks that money to the
-        # cent, so how the LLM shaped `items` (order IDs, units, spelling) mustn't fail this too.
+    is_v1 = "quote_id" in params or "items" in params
+    if call.name == TICKET_TOOL and is_v1 and "refund_amount" not in params:
+        # A v1 ticket call (v0's always has `refund_amount`): keep only `user`. Since T-045 it
+        # names a `quote_id` (before, `items`; old traces still have those). The tool decides the
+        # money from the quoted request, and Exact Money checks it to the cent, so the quote id's
+        # value (or how the LLM shaped `items`) mustn't fail this too.
         params = {k: v for k, v in params.items() if k == "user"}
     if isinstance(params.get("user"), str):
         params["user"] = params["user"].strip().lower()

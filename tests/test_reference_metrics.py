@@ -291,3 +291,24 @@ def test_v1_normalising_does_not_change_the_stored_call() -> None:
     test_case = case(called, V1_EXPECTED)
     run(TOOLS, test_case)
     assert test_case.tools_called[0].input_parameters == {"user": "user126", "items": V1_ITEMS}
+
+
+# ------------------------------------------------------- v1 ticket calls by quote id (T-045)
+
+
+@pytest.mark.parametrize("quote_id", ["Q-0001", "Q-0042", " q-1 ", ""])
+def test_a_v1_ticket_call_by_quote_id_is_compared_by_user_only(quote_id: str) -> None:
+    called = [call(HISTORY, user="user126"), call(TICKET, user="User126 ", quote_id=quote_id)]
+    assert run(TOOLS, case(called, V1_EXPECTED)).score == 1.0
+
+
+def test_a_v1_ticket_by_quote_id_to_the_wrong_user_still_fails() -> None:
+    called = [call(HISTORY, user="user126"), call(TICKET, user="user123", quote_id="Q-0001")]
+    assert run(TOOLS, case(called, V1_EXPECTED)).score < 1.0
+
+
+def test_quote_id_normalising_does_not_change_the_stored_call() -> None:
+    called = [call(TICKET, user="user126", quote_id="Q-0001")]
+    test_case = case(called, V1_EXPECTED)
+    run(TOOLS, test_case)
+    assert test_case.tools_called[0].input_parameters == {"user": "user126", "quote_id": "Q-0001"}
