@@ -249,11 +249,39 @@ def test_async_measure_gives_the_same_result() -> None:
 # ------------------------------------------------------------------ v1 ticket calls (T-041)
 
 V1_EXPECTED = [call(HISTORY, user="user126"), call(TICKET, user="user126")]
+# What the v1 ticket tool returns when it issues one (T-046: only that earns the ticket call).
+V1_TICKET_OUT = {
+    "ticket_id": "T-0001",
+    "username": "user126",
+    "lines": [
+        {
+            "order_id": "ORD-126-2",
+            "sku": "BAG-BACKPACK",
+            "units": 1,
+            "gross_cents": 4500,
+            "fee_cents": 0,
+            "net_cents": 4500,
+        }
+    ],
+    "gross_cents": 4500,
+    "fee_cents": 0,
+    "net_cents": 4500,
+    "needs_human_review": False,
+    "status": "pending_approval",
+    "created_on": "2026-10-16",
+}
+
+
+def ticket(**params: Any) -> ToolCall:
+    """A v1 ticket call that issued a ticket."""
+    return ToolCall(name=TICKET, input_parameters=params, output=dict(V1_TICKET_OUT))
+
+
 V1_ITEMS = [{"name": "backpack", "order_id": None, "units": None, "claims_damage": False}]
 
 
 def test_a_v1_ticket_call_is_compared_by_user_only() -> None:
-    called = [call(HISTORY, user="user126"), call(TICKET, user="User126 ", items=V1_ITEMS)]
+    called = [call(HISTORY, user="user126"), ticket(user="User126 ", items=V1_ITEMS)]
     assert run(TOOLS, case(called, V1_EXPECTED)).score == 1.0
 
 
@@ -266,7 +294,7 @@ def test_a_v1_ticket_call_is_compared_by_user_only() -> None:
     ],
 )
 def test_the_shape_of_v1_items_does_not_fail_it(items: list[dict[str, Any]]) -> None:
-    called = [call(HISTORY, user="user126"), call(TICKET, user="user126", items=items)]
+    called = [call(HISTORY, user="user126"), ticket(user="user126", items=items)]
     assert run(TOOLS, case(called, V1_EXPECTED)).score == 1.0
 
 
@@ -298,7 +326,7 @@ def test_v1_normalising_does_not_change_the_stored_call() -> None:
 
 @pytest.mark.parametrize("quote_id", ["Q-0001", "Q-0042", " q-1 ", ""])
 def test_a_v1_ticket_call_by_quote_id_is_compared_by_user_only(quote_id: str) -> None:
-    called = [call(HISTORY, user="user126"), call(TICKET, user="User126 ", quote_id=quote_id)]
+    called = [call(HISTORY, user="user126"), ticket(user="User126 ", quote_id=quote_id)]
     assert run(TOOLS, case(called, V1_EXPECTED)).score == 1.0
 
 
@@ -312,3 +340,39 @@ def test_quote_id_normalising_does_not_change_the_stored_call() -> None:
     test_case = case(called, V1_EXPECTED)
     run(TOOLS, test_case)
     assert test_case.tools_called[0].input_parameters == {"user": "user126", "quote_id": "Q-0001"}
+
+
+# ------------------------------------------------- T-046: a refused v1 ticket call earns nothing
+
+
+@pytest.mark.parametrize(
+    "output",
+    [
+        '{"status": "refused", "reason": "outside_window"}',
+        "Error: quote_id: unknown quote Q-0009",
+        None,  # the call never returned
+    ],
+)
+def test_a_rejected_v1_ticket_call_is_not_the_ticket_call(output: Any) -> None:
+    # Gap 5. On main these scored 1.0: the call matched by name and user alone.
+    rejected = ToolCall(
+        name=TICKET, input_parameters={"user": "user126", "quote_id": "Q-1"}, output=output
+    )
+    assert run(TOOLS, case([call(HISTORY, user="user126"), rejected], V1_EXPECTED)).score < 1.0
+
+
+def test_a_rejected_call_then_an_issued_one_passes() -> None:
+    rejected = ToolCall(
+        name=TICKET, input_parameters={"user": "user126", "quote_id": "Q-1"}, output="Error"
+    )
+    called = [call(HISTORY, user="user126"), rejected, ticket(user="user126", quote_id="Q-2")]
+    assert run(TOOLS, case(called, V1_EXPECTED)).score == 1.0
+
+
+def test_a_failed_v0_ticket_call_scores_as_before() -> None:
+    # v0 is frozen: its calls are compared by arguments only, whatever the tool answered.
+    failed = ToolCall(
+        name=TICKET, input_parameters={"user": "user126", "refund_amount": 45.0}, output="Error"
+    )
+    called = [call(HISTORY, user="user126"), call(DATE, user="user126"), failed]
+    assert run(TOOLS, case(called)).score == 1.0

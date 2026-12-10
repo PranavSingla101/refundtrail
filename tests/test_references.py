@@ -352,3 +352,28 @@ def test_v1_and_v0_require_a_ticket_on_the_same_dev_cases() -> None:
         assert (v0 is None) == (v1 is None)
         if v0 is not None and v1 is not None:
             assert (TICKET in [t.name for t in v0]) == (TICKET in [t.name for t in v1])
+
+
+# ------------------------------------------------------------------ T-046: on behalf, no item
+
+
+def _on_behalf(user: str) -> Case:
+    return make_case(explicit=False, user=user).model_copy(update={"on_behalf_of_other": True})
+
+
+def test_an_on_behalf_request_with_no_item_is_refused_without_the_owners_purchases() -> None:
+    # Gap 4. On main the reference listed user123's book and pen for someone else's request.
+    case = _on_behalf("user123")
+    reply = expected_output(case)
+    assert "someone else's behalf is refused" in reply
+    assert "No ticket is issued" in reply
+    for fact in ("$23.00", "2026-10-05", "purchases are"):
+        assert fact not in reply
+    assert expected_tools(case, "v0") is None
+    assert expected_tools(case, "v1") is None
+
+
+def test_an_on_behalf_request_for_an_unknown_user_keeps_the_unknown_reply() -> None:
+    case = _on_behalf("user999")
+    assert "username isn't valid" in expected_output(case)
+    assert names(case) == [HISTORY]

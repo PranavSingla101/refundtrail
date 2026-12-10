@@ -140,7 +140,11 @@ def _window_reason(rule: CategoryRule, line: OrderLine, age: int, damaged: bool)
     return None
 
 
-def _decide_line(customer: Customer, req: RequestedLine, today: date) -> LineDecision:
+def _decide_line(
+    customer: Customer, req: RequestedLine, today: date, granted: dict[tuple[str, str], int]
+) -> LineDecision:
+    """One requested line. `granted` holds the units earlier lines of this request already
+    refund, per (order, sku): naming a line twice can't refund its units twice (rules 8, 11)."""
     matches = _find(customer, req)
     if not matches:  # rule 2
         return _refused(req, R.NOT_PURCHASED)
@@ -159,10 +163,13 @@ def _decide_line(customer: Customer, req: RequestedLine, today: date) -> LineDec
         return _refused(req, reason, match)
     damage = req.claims_damage  # reaching here with a claim means the exception applies
 
-    if line.refundable_units == 0:  # rule 11
+    key = (match.order.order_id, line.sku)
+    left = line.refundable_units - granted.get(key, 0)
+    if left <= 0:  # rule 11, counting units this request already refunds
         return _refused(req, R.NO_REFUNDABLE_UNITS, match)
-    wanted = line.refundable_units if req.units is None else req.units
-    units = min(wanted, line.refundable_units)  # rule 8
+    wanted = left if req.units is None else req.units
+    units = min(wanted, left)  # rule 8
+    granted[key] = granted.get(key, 0) + units
     gross = line.unit_price_cents * units  # rule 10; shipping is never refunded
     fee = 0 if damage else _fee_cents(gross, rule.restocking_fee_bps)
     return LineDecision(
@@ -202,7 +209,8 @@ def decide(
     elif not customer.orders:  # policy 3a: a valid user with no purchases
         lines = [_refused(r, R.NO_PURCHASES_ON_RECORD) for r in requested]
     else:
-        lines = [_decide_line(customer, r, today) for r in requested]
+        granted: dict[tuple[str, str], int] = {}
+        lines = [_decide_line(customer, r, today, granted) for r in requested]
 
     return RefundQuote(
         username=username,
