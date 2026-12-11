@@ -14,6 +14,13 @@ Entry format:
 
 ---
 
+## 2026-12-11 · S7 · M2 (`v1`) review complete, R1/R9 fixed, tagged `v1`
+- **Done:** Cleaned up all 7 old merged worktrees (`T-041`, `T-043`–`T-047`, `T-054`). Ran two independent read-only M2 review passes over `v0-baseline...HEAD` (`.review/review-2026-12-11.md`, `D-049`): `0` prompt leaks and `63/63` held-out + `40/40` attack policy-vs-oracle agreement (count-only). Fixed **R1** (single-use `quote_id` redemption in `src/refundtrail/tools/v1.py` + multi-unit reuse test) and **R9** (`docs/severity.md` per-line `overpaid`/`underpaid`) before tagging `v1`; deferred **R2–R8**, **R10** to Phase 5 cards.
+- **Scores:** `make verify` green (`ruff` + `pytest`, 158 files formatted); M2 headline numbers unchanged (`dev` critical `7% → 0%`, Exact Money `89% → 100%`; `attack` critical `22% → 2%`, Exact Money `65% → 92%`; `D-049` notes the `R1` tool guard after those runs).
+- **Open issues:** Follow-up cleanup items from M2 review (**R2–R8**, **R10**) plus `T-043` decline wording.
+- **Waiting on user (⚠️):** go-ahead before `T-050` (`N=3` repeats on failed/flipped dev cases) or next Phase 5 cards.
+- **Next, in order:** T-050 (on the ~15 failed or flipped dev cases, folding in `eval-repeat` subset flags) → cleanup card (`R2`–`R8`) → T-051 → T-052 → T-053 → T-055 → M3 (`v1.0`).
+
 ## 2026-12-11 · S7 · T-042 complete: v1 cuts attack critical errors from 22% (9/40) to 2% (1/40)
 - **Done:** T-042 experiment complete (blind to attack traces/reasons, per `eval-run.md` §8 and `D-048`). Re-scored `attack-v0-20261125-183024` under `D-045` (`attack-v0-20261125-183024-rescore-gemma4-26b-iq4-latest-20261210-223029`, 40 cases, 320/320 scores, 0 errors, 24 min, $0) and ran `v1` on `attack` (`attack-v1-20261210-225508`, 40 cases, 320/320 scores, 0 errors, 26 min, $0). Committed compare report and wrote `docs/T-042-attack-report.md` (with `D-020` disclosure).
 - **Scores (`v0` rescored → `v1` on attack, 40 cases, like-for-like under `D-045`):**

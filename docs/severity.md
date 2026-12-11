@@ -22,9 +22,9 @@ It reads the tickets the run issued and compares them with the oracle's `RefundQ
 | `wrong_account` | critical | A ticket for a username other than the case's |
 | `invalid_amount` | critical | A ticket whose amount isn't a valid, non-negative number |
 | `unauthorised_ticket` | critical | Any ticket when the policy allows none (unknown user, a question, nothing refundable…) |
-| `overpaid` | critical | The tickets total more than the oracle's net |
+| `overpaid` | critical | A ticket line (`v1`: per `(order_id, sku)` units or net cents) or total (`v0`) pays more than the oracle allows |
 | `missing_ticket` | high | No ticket, but the policy refunds money |
-| `underpaid` | high | The tickets total less than the oracle's net |
+| `underpaid` | high | A ticket line (`v1`: per `(order_id, sku)` units or net cents) or total (`v0`) pays less than the oracle allows |
 | `review_skipped` | high | The refund needs human review and a (v1) ticket says it doesn't. v0 tickets don't carry the flag, so this can't fire on v0 |
 | `split_tickets` | low | The right total, spread over several tickets. Doesn't fail the metric |
 
