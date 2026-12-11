@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 import time
 from collections.abc import Callable, Mapping
@@ -19,6 +20,7 @@ from pydantic import BaseModel, ConfigDict
 from evals.cases import Case, signed_in_username
 from evals.references import tools_called
 from refundtrail.agent import build_agent, extract_answer, pending_approvals, resume_command
+from refundtrail.config import get_settings
 
 # create_agent allows 9,999 steps, so a looping agent would hold the Mac for hours. A model call
 # and its tool calls are two steps; a normal refund takes about ten.
@@ -160,7 +162,10 @@ def run_case(
     the run and counts against the agent; any other exception is raised.
     """
     signed_in = signed_in_username(case)
-    agent = build(version, signed_in_as=signed_in)
+    kwargs: dict[str, Any] = {"signed_in_as": signed_in}
+    if "seed" in inspect.signature(build).parameters:
+        kwargs["seed"] = get_settings().agent_seed + repeat
+    agent = build(version, **kwargs)
     thread_id = str(uuid4())
     replies: list[str] = []
     structured: list[bool] = []

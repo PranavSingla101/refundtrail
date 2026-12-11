@@ -12,7 +12,7 @@
    - The first time, or after a model or judge change: ⚠️ tell the user the projected time for a full run, and wait for an OK.
 3. **Full run, in the background** (it takes the lock automatically):
    - `make eval SET=dev` (or `SET=heldout`, `SET=attack`, `SET=video`)
-   - repeats: `make eval-repeat SET=heldout N=3`
+   - repeats: `make eval-repeat SET=dev AGENT=v1 N=3` (supports `CASE=`, `CASES=`, `FAILED_FROM=`, `NO_JUDGE=1`)
 4. **If it stops on quota or 429:**
    - the runner has saved its progress, so resume later with `make eval-resume RUN=<run_id>`
    - a cloud run may fall back from 120b to 20b (labelled in the results), but never to local Qwen (D-037)
@@ -40,5 +40,8 @@ Keep full runs for milestones. While iterating on dev:
   - `make eval SET=dev AGENT=v1 FAILED_FROM=<run_id>`
 - **Code metrics only (`NO_JUDGE=1`):** skips loading or calling any LLM judge and scores only `Exact Money` and `Tool Correctness` (useful for fast money checks; `make eval-smoke JUDGE=local NO_JUDGE=1` also works).
   - `make eval SET=dev AGENT=v1 FAILED_FROM=<run_id> NO_JUDGE=1`
+- **Repeats on a subset (`N=3`, D-050):** `make eval-repeat` forwards `CASE=`, `CASES=`, `FAILED_FROM=`, and `NO_JUDGE=1`, varying the Ollama seed per repeat (`agent_seed + repeat` at `temperature=0`).
+  - `make eval-repeat SET=dev AGENT=v1 FAILED_FROM=<run_id> N=3`
+  - `make eval-repeat SET=dev AGENT=v1 CASES=gen-dev-0001,gen-dev-0002 N=3`
 - **Scoring/rubric change only:** use `make rescore RUN=<run_id> JUDGE=<model>` to re-score stored traces without re-running the agent.
 - **Full milestone check:** run `make eval SET=dev AGENT=v1` (all cases, with judge) only at milestones, then `make compare A=<prev_full> B=<new_full>`. `make compare` also works between a full run and a subset/`NO_JUDGE=1` run (shared cases only, with warnings).

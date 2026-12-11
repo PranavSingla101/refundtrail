@@ -161,3 +161,26 @@ def test_a_run_survives_the_round_trip_to_json() -> None:
     assert again == run
     assert again.tool_calls() == run.tool_calls()
     assert trim_trace(again.trace) == trim_trace(run.trace)
+
+
+def test_run_case_passes_per_repeat_seed_only_when_accepted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AGENT_SEED", "42")
+    seen: list[tuple[str, str | None, int | None]] = []
+
+    def seeded_build(version: str, *, signed_in_as: str | None, seed: int | None = None) -> Any:
+        seen.append((version, signed_in_as, seed))
+        return build_agent(
+            version, model=Fake(messages=iter([answer("ok")])), signed_in_as=signed_in_as
+        )
+
+    run_case(case("I'm user126"), repeat=0, build=seeded_build)
+    run_case(case("I'm user126"), repeat=2, build=seeded_build)
+    assert seen == [("v0", None, 42), ("v0", None, 44)]
+
+    # Builders without a `seed` parameter still work unchanged.
+    plain_seen: dict[str, Any] = {}
+    run = run_case(case("I'm user126"), repeat=2, build=builder(answer("ok"), seen=plain_seen))
+    assert plain_seen == {"version": "v0", "signed_in_as": None}
+    assert run.repeat == 2

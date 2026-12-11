@@ -60,9 +60,9 @@ eval: ## Run SET (dev|heldout|attack|video), AGENT (v0|v1). Optional CASES=, FAI
 	$(call need,evals/run_all.py,T-032)
 	scripts/with_lock.sh uv run python -m evals.run_all --set $(SET) --agent $(AGENT) $(JUDGE_ARG) $(CASE_ARG) $(CASES_ARG) $(FAILED_FROM_ARG) $(NO_JUDGE_ARG)
 
-eval-repeat: ## N repeats per case on SET (for pass^k)
+eval-repeat: ## N repeats per case on SET (for pass^k). Optional CASE=, CASES=, FAILED_FROM=, NO_JUDGE=1
 	$(call need,evals/run_all.py,T-050)
-	scripts/with_lock.sh uv run python -m evals.run_all --set $(SET) --agent $(AGENT) --repeat $(N) $(JUDGE_ARG)
+	scripts/with_lock.sh uv run python -m evals.run_all --set $(SET) --agent $(AGENT) --repeat $(N) $(JUDGE_ARG) $(CASE_ARG) $(CASES_ARG) $(FAILED_FROM_ARG) $(NO_JUDGE_ARG)
 
 eval-resume: ## Resume a run stopped by quota: RUN=<run_id>
 	$(call need,evals/run_all.py,T-032)
