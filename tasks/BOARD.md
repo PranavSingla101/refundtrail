@@ -33,6 +33,6 @@ Only the **coordinator** edits this file. Statuses: `draft` → `ready` (card wr
 | T-047 | v1 round D: request vs question by sentence form | 4 | Claude Code worker (fresh session) | merged | `task/T-047` | S6 · from the analyst on `dev-v1-20261210-172942`: all 4 money failures; owns `prompts/v1.md` only |
 | T-056 | Slim runs: case subsets and a no-judge mode | 5 | Antigravity worker (`task/T-056`) | merged | `task/T-056` | S7 · D-048; `--cases`, `--failed-from`, `--no-judge` (`CODE_METRICS` only); 15 new tests |
 | T-042 | Experiment: prompt-only (v0) vs code-enforced (v1) on attack | 4 | Antigravity (coordinator) | merged | `main` | S7 · D-048; attack critical 22% (9/40) → 2% (1/40), Exact Money 65% → 92%; report in `docs/T-042-attack-report.md` |
-| T-050 | Repeats (N=3), pass^k in summary, paired comparison, repeat flags | 5 | Antigravity worker (`task/T-050`) | ready | `task/T-050` | S7 · D-048, D-050; worktree `../refundtrail-wt/T-050` |
+| T-050 | Repeats (N=3), pass^k in summary, paired comparison, repeat flags | 5 | Antigravity worker (`task/T-050`) | merged | `task/T-050` | S7 · D-048, D-050; per-repeat seed, summary `pass^k`, paired McNemar, `eval-repeat` flags |
 
 Later cards (T-020…T-055) are listed in `PLAN.md`; they get added here when written.
