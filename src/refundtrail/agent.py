@@ -61,7 +61,7 @@ class Answer(BaseModel):
     )
 
 
-def build_model(settings: Settings | None = None) -> ChatOllama:
+def build_model(settings: Settings | None = None, *, seed: int | None = None) -> ChatOllama:
     """The agent's chat model, configured from Settings (thinking off, deterministic options)."""
     s = settings or get_settings()
     return ChatOllama(
@@ -70,7 +70,7 @@ def build_model(settings: Settings | None = None) -> ChatOllama:
         reasoning=False,
         temperature=0,
         num_ctx=s.agent_num_ctx,
-        seed=s.agent_seed,
+        seed=s.agent_seed if seed is None else seed,
     )
 
 
@@ -136,6 +136,7 @@ def build_agent(
     signed_in_as: str | None = None,
     approval: bool | None = None,
     ticket_store: TicketStore | None = None,
+    seed: int | None = None,
 ):
     """Compile the tool-calling agent for a prompt version. Each conversation needs a thread_id.
 
@@ -145,6 +146,7 @@ def build_agent(
     the default is on for v1 and off for v0, whose graph stays exactly as tagged.
     `ticket_store` shares v1's tickets across conversations (the CLI's `REFUNDTRAIL_TICKET_DB`);
     leave it None in evals, so every case starts from an empty store.
+    `seed` overrides `Settings.agent_seed` when `model` is None (used for per-repeat runs).
     """
     tools = tools_for(
         version, ticket_store
@@ -155,7 +157,7 @@ def build_agent(
     if approval is None:
         approval = version == "v1"
     return create_agent(
-        model=model or build_model(),
+        model=model if model is not None else build_model(seed=seed),
         tools=tools,
         system_prompt=prompt,
         response_format=Answer,

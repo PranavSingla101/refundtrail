@@ -17,6 +17,7 @@ from deepeval.metrics import BaseMetric
 
 from evals.agent_run import AgentRun
 from evals.cases import Case
+from evals.compare import pass_hat_k, repeat_results
 from evals.judges import JudgeChain, QuotaExhausted, is_cloud
 from evals.provenance import AGENT_VERSION
 from evals.scoring import CODE_METRICS, METRICS, build_metrics, build_test_case, error_row, score
@@ -178,6 +179,7 @@ def execute(
 
 # The coordinator must not read held-out or attack cases, and reasons quote them.
 _REASONS_SHOWN = frozenset({"dev", "video"})
+_OBSERVE_ONLY = frozenset({"Argument Correctness"})
 
 
 def case_severity(rows: Sequence[MetricScore]) -> dict[str, Severity | None]:
@@ -203,6 +205,33 @@ def _metric_line(name: str, rows: Sequence[MetricScore]) -> str:
     mean = f"{sum(scored) / len(scored):.2f}" if scored else "–"
     rate = f"{passed / (passed + failed):.0%}" if passed + failed else "–"
     return f"| {name} | {mean} | {rate} | {passed} | {failed} | {na} | {errors} |"
+
+
+def _pass_hat_k_section(
+    rows: Sequence[MetricScore],
+    active_metrics: Sequence[str],
+    repeats: int,
+    total: int,
+) -> list[str]:
+    ks = range(1, repeats + 1)
+    metrics: list[str | None] = [None, *(m for m in active_metrics if m not in _OBSERVE_ONLY)]
+    lines = [
+        "",
+        "## pass^k",
+        "",
+        "| Metric | " + " | ".join(f"k={k}" for k in ks) + " | Cases |",
+        "|---|" + "---|" * (repeats + 1),
+    ]
+    for metric in metrics:
+        counted = len(repeat_results(rows, metric, repeats))
+        values = pass_hat_k(rows, metric, repeats)
+        cells = " | ".join("–" if (v := values.get(k)) is None else f"{v:.0%}" for k in ks)
+        lines.append(f"| {metric or 'All gated metrics'} | {cells} | {counted} of {total} |")
+    lines += [
+        "",
+        "Cases = those with a pass or fail in every repeat. The others are left out.",
+    ]
+    return lines
 
 
 def render_summary(store: RunStore, cases: Sequence[Case]) -> str:
@@ -276,4 +305,6 @@ def render_summary(store: RunStore, cases: Sequence[Case]) -> str:
         lines.append(f"- **{row.severity.value}** `{row.case_id}` (repeat {row.repeat}){reason}")
     if not serious:
         lines.append("None.")
+    if meta.repeats > 1:
+        lines += _pass_hat_k_section(rows, active_metrics, meta.repeats, len(cases))
     return "\n".join(lines) + "\n"

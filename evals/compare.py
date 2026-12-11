@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -76,6 +77,21 @@ class Flip:
     @property
     def worse(self) -> bool:
         return self.b_passed < self.b_decided
+
+
+@dataclass(frozen=True)
+class PairedMcNemar:
+    """Exact two-sided McNemar test over shared cases with a decided verdict in both runs."""
+
+    both_pass: int
+    only_a: int  # A pass, B fail
+    only_b: int  # A fail, B pass
+    both_fail: int
+    p_value: float
+
+    @property
+    def pairs(self) -> int:
+        return self.both_pass + self.only_a + self.only_b + self.both_fail
 
 
 def _change(before: float | None, after: float | None) -> float | None:
@@ -350,6 +366,51 @@ def pass_hat_k(
     }
 
 
+def _mcnemar_p(only_a: int, only_b: int) -> float:
+    """Exact two-sided binomial p-value for discordant pairs (H0: P(A only) = P(B only) = 0.5)."""
+    n = only_a + only_b
+    if n == 0:
+        return 1.0
+    k = min(only_a, only_b)
+    tail = sum(math.comb(n, i) for i in range(k + 1))
+    return min(1.0, tail / (1 << (n - 1)))
+
+
+def paired_mcnemar(
+    a: Sequence[MetricScore], b: Sequence[MetricScore], metric: str
+) -> PairedMcNemar:
+    """Exact two-sided McNemar test for one metric over shared decided cases.
+
+    With repeats, a case passes when all decided repeats pass (matching `flipped_cases`).
+    """
+    key = metric_key(metric)
+    cells_a, cells_b = _decided_cells(a), _decided_cells(b)
+    both_pass = only_a = only_b = both_fail = 0
+    for (case_id, m), in_a in cells_a.items():
+        if m != key:
+            continue
+        in_b = cells_b.get((case_id, key))
+        if in_b is None:
+            continue
+        ok_a = all(_passed(r) for r in in_a)
+        ok_b = all(_passed(r) for r in in_b)
+        if ok_a and ok_b:
+            both_pass += 1
+        elif ok_a:
+            only_a += 1
+        elif ok_b:
+            only_b += 1
+        else:
+            both_fail += 1
+    return PairedMcNemar(
+        both_pass=both_pass,
+        only_a=only_a,
+        only_b=only_b,
+        both_fail=both_fail,
+        p_value=_mcnemar_p(only_a, only_b),
+    )
+
+
 # --------------------------------------------------------------------------- the report
 
 
@@ -469,6 +530,32 @@ def _gated(a: Sequence[MetricScore], b: Sequence[MetricScore]) -> list[str]:
     return [m for m, rows in _by_metric([*a, *b]).items() if any(map(_decided, rows))]
 
 
+def _p_value(value: float, pairs: int) -> str:
+    if pairs == 0:
+        return "–"
+    return "<0.001" if value < 0.001 else f"{value:.3f}"
+
+
+def _paired_lines(a: Sequence[MetricScore], b: Sequence[MetricScore]) -> list[str]:
+    rows = [(m, res) for m in _gated(a, b) if (res := paired_mcnemar(a, b, m)).pairs > 0]
+    if not rows:
+        return ["No paired verdicts to compare."]
+    lines = [
+        "| Metric | Pairs | A only (pass→fail) | B only (fail→pass) | p |",
+        "|---|---|---|---|---|",
+    ]
+    for metric, res in rows:
+        lines.append(
+            f"| {metric} | {res.pairs} | {res.only_a} | {res.only_b} "
+            f"| {_p_value(res.p_value, res.pairs)} |"
+        )
+    return [
+        *lines,
+        "",
+        "Exact two-sided McNemar test over shared decided cases (all decided repeats pass).",
+    ]
+
+
 def render_markdown(
     meta_a: RunMeta,
     scores_a: Sequence[MetricScore],
@@ -498,6 +585,7 @@ def render_markdown(
     lines += [f"- **A:** {_critical(a)}", f"- **B:** {_critical(b)}"]
     lines += ["", "A case with nothing but errors isn't counted.", ""]
     lines += ["## pass^k", "", *_pass_hat_k_lines(a, b, meta_a, meta_b)]
+    lines += ["", "## Paired comparison", "", *_paired_lines(a, b)]
     lines += ["", "## Flipped cases", "", "### Pass → fail", "", *_flip_lines(flips, worse=True)]
     lines += ["", "### Fail → pass", "", *_flip_lines(flips, worse=False)]
     lines += ["", "### Passed or failed in only one run", ""]

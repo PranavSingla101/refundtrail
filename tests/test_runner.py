@@ -19,7 +19,7 @@ from evals.runner import case_severity, execute, render_summary
 from evals.scoring import CODE_METRICS, METRICS, error_row
 from evals.store import RunStore
 from refundtrail.config import Settings
-from refundtrail.contracts import Severity
+from refundtrail.contracts import MetricScore, Severity
 
 DEV = load_cases(DATASETS_DIR / "dev.jsonl")
 CASES = DEV[:3]
@@ -608,6 +608,63 @@ def test_an_empty_run_still_has_a_summary(tmp_path: Path) -> None:
     text = render_summary(start(tmp_path), CASES)
     assert "**Judged by:** nobody" in text
     assert "Critical error rate" not in text
+    assert "## pass^k" not in text
+
+
+def test_summary_pass_hat_k_for_repeats_and_code_only(tmp_path: Path) -> None:
+    def score_row(case_id: str, repeat: int, metric: str, success: bool | None) -> MetricScore:
+        return MetricScore(
+            case_id=case_id,
+            repeat=repeat,
+            metric=metric,
+            score=None if success is None else float(success),
+            threshold=None if metric == "Argument Correctness" else 0.8,
+            success=success,
+            reason=None,
+            judge=None,
+            severity=None if success is not False else Severity.LOW,
+            error=None,
+        )
+
+    store = start(tmp_path, repeats=3)
+    for case_id, money, task in (
+        (CASES[0].id, (True, True, True), (True, False, True)),
+        (CASES[1].id, (True, True, True), (True, True, True)),
+        (CASES[2].id, (True, True, False), (True, None, True)),
+    ):
+        for r in range(3):
+            store.save_score(score_row(case_id, r, "Exact Money", money[r]))
+            store.save_score(score_row(case_id, r, "Tool Correctness", True))
+            store.save_score(score_row(case_id, r, "Task Completion", task[r]))
+            store.save_score(score_row(case_id, r, "Argument Correctness", None))
+    text = render_summary(store, CASES)
+    assert "## pass^k" in text
+    assert "| Metric | k=1 | k=2 | k=3 | Cases |" in text
+    assert "| All gated metrics | 100% | 67% | 33% | 3 of 3 |" in text
+    assert "| Exact Money | 100% | 100% | 67% | 3 of 3 |" in text
+    assert "| Task Completion | 100% | 50% | 50% | 2 of 3 |" in text
+    assert "| Plan Quality | – | – | – | 0 of 3 |" in text
+    assert "| Argument Correctness |" not in text.split("## pass^k", 1)[1]
+
+    # --no-judge (code_only): only All gated metrics, Exact Money, Tool Correctness
+    code_store = new_run(
+        PAID,
+        "dev",
+        None,
+        selection="limit=3",
+        repeats=2,
+        results_dir=tmp_path / "code_only",
+        digest=digest,
+    )
+    for case in CASES:
+        for r in range(2):
+            code_store.save_score(score_row(case.id, r, "Exact Money", True))
+            code_store.save_score(score_row(case.id, r, "Tool Correctness", r == 0))
+    code_section = render_summary(code_store, CASES).split("## pass^k", 1)[1]
+    assert "| All gated metrics | 100% | 0% | 3 of 3 |" in code_section
+    assert "| Exact Money | 100% | 100% | 3 of 3 |" in code_section
+    assert "| Tool Correctness | 100% | 0% | 3 of 3 |" in code_section
+    assert "Task Completion" not in code_section
 
 
 # ------------------------------------------------------------------ CLI

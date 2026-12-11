@@ -8,6 +8,7 @@ import pytest
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, HumanMessage
 
+from refundtrail import agent as agent_mod
 from refundtrail import cli, prompts
 from refundtrail.agent import Answer, build_agent, build_model, extract_answer, tools_for
 from refundtrail.config import load_settings
@@ -85,6 +86,22 @@ def test_build_model_uses_settings() -> None:
     assert model.temperature == 0
     assert model.seed == 7
     assert model.model == "qwen3.6-35b-iq3:latest"
+
+
+def test_build_model_and_agent_accept_seed_override(monkeypatch: pytest.MonkeyPatch) -> None:
+    model = build_model(load_settings({}), seed=44)
+    assert model.seed == 44
+    assert model.temperature == 0
+
+    seen: list[int | None] = []
+
+    def spy_build_model(*, seed: int | None = None) -> _FakeToolModel:
+        seen.append(seed)
+        return _fake()
+
+    monkeypatch.setattr(agent_mod, "build_model", spy_build_model)
+    build_agent("v0", seed=44)
+    assert seen == [44]
 
 
 def test_answer_defaults_to_continuing() -> None:

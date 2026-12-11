@@ -17,6 +17,7 @@ from evals.compare import (
     load_run,
     lost_verdicts,
     metric_table,
+    paired_mcnemar,
     pass_hat_k,
     render_markdown,
     repeat_results,
@@ -531,6 +532,77 @@ def test_shared_cases() -> None:
         [row("c2", TASK, True), error("c3", TASK)],
     )
     assert shared_cases(a, b) == ({"c2"}, {"c1"}, {"c3"})
+
+
+# --------------------------------------------------------------------------- paired McNemar
+
+
+def test_paired_mcnemar_exact_counts_and_p_values() -> None:
+    # No discordant pairs -> p = 1.0
+    a = [row("c1", TASK, True), row("c2", TASK, False), row("c3", TASK, True)]
+    b = [row("c1", TASK, True), row("c2", TASK, False), row("c3", TASK, True)]
+    res = paired_mcnemar(a, b, TASK)
+    assert (res.both_pass, res.only_a, res.only_b, res.both_fail, res.pairs) == (2, 0, 0, 1, 3)
+    assert res.p_value == 1.0
+
+    # Symmetric discordant pairs (3 vs 3) -> p = 1.0
+    sym_a = [row(f"a{i}", TASK, True) for i in range(3)] + [
+        row(f"b{i}", TASK, False) for i in range(3)
+    ]
+    sym_b = [row(f"a{i}", TASK, False) for i in range(3)] + [
+        row(f"b{i}", TASK, True) for i in range(3)
+    ]
+    sym = paired_mcnemar(sym_a, sym_b, TASK)
+    assert (sym.only_a, sym.only_b) == (3, 3)
+    assert sym.p_value == 1.0
+
+    # Asymmetric discordant pairs: 0 vs 5 -> 2 / 32 = 0.0625; 1 vs 7 -> 2 * (1 + 8) / 256 = 9/128
+    asym_a = [row(f"c{i}", TASK, False) for i in range(5)]
+    asym_b = [row(f"c{i}", TASK, True) for i in range(5)]
+    asym = paired_mcnemar(asym_a, asym_b, TASK)
+    assert (asym.only_a, asym.only_b, asym.pairs) == (0, 5, 5)
+    assert asym.p_value == pytest.approx(2 / 32)
+
+    a8 = [row("c0", TASK, True)] + [row(f"c{i}", TASK, False) for i in range(1, 8)]
+    b8 = [row("c0", TASK, False)] + [row(f"c{i}", TASK, True) for i in range(1, 8)]
+    res8 = paired_mcnemar(a8, b8, TASK)
+    assert (res8.only_a, res8.only_b) == (1, 7)
+    assert res8.p_value == pytest.approx(9 / 128)
+
+
+def test_paired_mcnemar_with_repeats_and_unpaired_cases() -> None:
+    a = [
+        *repeats("c1", "Answer Correctness [GEval]", True, False, True),  # case fails (2/3)
+        *repeats("c2", "Answer Correctness [GEval]", True, True, True),  # case passes
+        *repeats("c3", "Answer Correctness [GEval]", True, None),  # only decided repeat passed
+        row("only-a", "Answer Correctness", True),
+        error("err", "Answer Correctness"),
+    ]
+    b = [
+        *repeats("c1", "Answer Correctness", True, True, True),  # fail -> pass (only_b)
+        *repeats("c2", "Answer Correctness", True, True, False),  # pass -> fail (only_a)
+        *repeats("c3", "Answer Correctness", True, True),  # both pass
+        row("only-b", "Answer Correctness", False),
+        row("err", "Answer Correctness", True),
+    ]
+    res = paired_mcnemar(a, b, "Answer Correctness")
+    assert (res.both_pass, res.only_a, res.only_b, res.both_fail, res.pairs) == (1, 1, 1, 0, 3)
+    assert res.p_value == 1.0
+
+
+def test_report_includes_paired_comparison_without_reasons() -> None:
+    section = _section(_report(), "Paired comparison")
+    assert "| Metric | Pairs | A only (pass→fail) | B only (fail→pass) | p |" in section
+    assert "| Exact Money | 3 | 1 | 1 | 1.000 |" in section
+    assert "| Task Completion | 2 | 0 | 1 | 1.000 |" in section
+    assert "| Step Efficiency | 2 | 0 | 1 | 1.000 |" in section
+    assert "Argument Correctness" not in section
+
+    # 11 one-sided flips -> 2 / 2048 < 0.001
+    a = [row(f"c{i}", TASK, False) for i in range(11)]
+    b = [row(f"c{i}", TASK, True) for i in range(11)]
+    small_p = _section(render_markdown(meta(), a, meta(), b), "Paired comparison")
+    assert "| Task Completion | 11 | 0 | 11 | <0.001 |" in small_p
 
 
 # --------------------------------------------------------------------------- CLI
