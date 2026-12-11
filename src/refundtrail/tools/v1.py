@@ -62,6 +62,10 @@ WRONG_USER_QUOTE = (
     "No ticket was issued: quote {quote_id} was made for a different username. "
     "A ticket can only be issued to the user the quote was made for."
 )
+USED_QUOTE = (
+    "No ticket was issued: quote {quote_id} has already been used for a ticket. "
+    "Call quote_refund again if the customer is asking for another refund."
+)
 NO_QUOTE_ID = (
     "Nothing in this request can be refunded, so there is no quote_id and no ticket to issue."
 )
@@ -109,6 +113,7 @@ class QuoteBook:
     """One conversation's quotes. Tickets live in the `TicketStore`, which may outlive it."""
 
     quotes: dict[str, StoredQuote] = field(default_factory=dict)
+    redeemed: set[str] = field(default_factory=set)
 
     def remember(self, username: str, requested: tuple[RequestedLine, ...]) -> str:
         quote_id = f"Q-{len(self.quotes) + 1:04d}"
@@ -262,17 +267,20 @@ def make_v1_tools(store: TicketStore | None = None) -> list[BaseTool]:
         reasons nothing was issued.
         """
         logger.info("using issue_refund_ticket on user: %s, quote: %s", user, quote_id)
-        stored = book.quotes.get(quote_id.strip())
+        qid = quote_id.strip()
+        stored = book.quotes.get(qid)
         if stored is None:
             return UNKNOWN_QUOTE.format(quote_id=quote_id)
         if user != stored.username:
-            return WRONG_USER_QUOTE.format(quote_id=quote_id.strip())
+            return WRONG_USER_QUOTE.format(quote_id=qid)
+        if qid in book.redeemed:
+            return USED_QUOTE.format(quote_id=qid)
         customer = get_customer(stored.username)
         if customer is None:  # can't happen: quotes are only stored for known users
             return json.dumps(NO_USER)
         # Read, decide and write under the store's write lock, so another conversation on the
-        # same file can't ticket the same units in between. Decided again with the units
-        # refunded so far, so a second ticket for one quote (or a new chat's) refunds nothing.
+        # same file can't ticket the same units in between. A quote is redeemed once recorded,
+        # so re-using a quote_id for a partial multi-unit request can't issue a second ticket.
         with tickets.transaction():
             seen = tickets.refunded()
             result = quote(
@@ -291,6 +299,7 @@ def make_v1_tools(store: TicketStore | None = None) -> list[BaseTool]:
             except StaleRefunds:  # can't happen under the lock; refuse rather than over-refund
                 logger.exception("refunded units moved while issuing %s", ticket.ticket_id)
                 return NOTHING_ISSUED
+            book.redeemed.add(qid)
         return ticket.model_dump_json()
 
     # A malformed call (a non-number or zero `units`, a missing field) gets a message back,

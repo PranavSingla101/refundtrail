@@ -20,9 +20,9 @@ from refundtrail.ticket_store import TicketStore
 from refundtrail.tools import V0_TOOLS, RefundItem, make_v1_tools
 from refundtrail.tools.v1 import (
     NO_QUOTE_ID,
-    NOTHING_ISSUED,
     QUOTE_ONLY,
     UNKNOWN_QUOTE,
+    USED_QUOTE,
     WRONG_USER_QUOTE,
 )
 
@@ -428,9 +428,21 @@ def test_a_second_ticket_for_the_same_quote_issues_nothing(tools: dict[str, Base
     assert issued(issue(tools, "user130", q["quote_id"])) is not None
     out = issue(tools, "user130", q["quote_id"])
     assert issued(out) is None
-    data = json.loads(out)
-    assert data["note"] == NOTHING_ISSUED
-    assert data["lines"][0]["reason"] == "no_refundable_units"
+    assert out == USED_QUOTE.format(quote_id=q["quote_id"])
+
+
+def test_a_partial_multi_unit_quote_cannot_be_reused(tools: dict[str, BaseTool]) -> None:
+    # user140: 3 socks at $5. Reusing a 1-unit quote_id must not issue a second ticket.
+    q = quote(tools, "user140", {"name": "socks", "units": 1})
+    first = issued(issue(tools, "user140", q["quote_id"]))
+    assert first is not None and first.net_cents == 500
+    second = issue(tools, "user140", q["quote_id"])
+    assert issued(second) is None
+    assert second == USED_QUOTE.format(quote_id=q["quote_id"])
+    # A new quote can still refund the remaining 2 units.
+    fresh = quote(tools, "user140", "socks")
+    assert fresh["lines"][0]["units_refunded"] == 2
+    assert fresh["quote_id"] != q["quote_id"]
 
 
 def test_a_new_quote_after_a_ticket_sees_the_refunded_units(tools: dict[str, BaseTool]) -> None:
