@@ -26,7 +26,7 @@ NO_JUDGE_ARG    := $(if $(filter-out 0 false no,$(NO_JUDGE)),--no-judge,)
 need = @test -e $(1) || { echo "⏳ $(1) doesn't exist yet. It's built in card $(2) (see PLAN.md)."; exit 1; }
 
 .PHONY: help setup check-models lint format test verify eval-smoke eval eval-repeat eval-resume \
-	    eval-multiturn rescore compare task task-clean board review demo chat datasets
+	    eval-multiturn rescore compare calibrate-sheet calibrate-report task task-clean board review demo chat datasets
 
 help: ## List commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-14s\033[0m %s\n",$$1,$$2}'
@@ -102,3 +102,11 @@ review: ## Prepare a milestone review (diff for the Claude reviewer): BASE=<ref>
 demo: ## Streamlit demo
 	$(call need,app/streamlit_app.py,T-053)
 	uv run streamlit run app/streamlit_app.py
+
+calibrate-sheet: ## Export the 30-case blind human-labelling sheet
+	$(call need,evals/calibrate.py,T-052)
+	uv run python -m evals.calibrate export
+
+calibrate-report: ## Score human labels against judge key (optional LABELS=, KEY=, OUT=)
+	$(call need,evals/calibrate.py,T-052)
+	uv run python -m evals.calibrate score $(if $(LABELS),--labels $(LABELS),) $(if $(KEY),--key $(KEY),) $(if $(OUT),--out $(OUT),)
