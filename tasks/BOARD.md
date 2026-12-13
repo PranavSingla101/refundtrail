@@ -34,5 +34,8 @@ Only the **coordinator** edits this file. Statuses: `draft` → `ready` (card wr
 | T-056 | Slim runs: case subsets and a no-judge mode | 5 | Antigravity worker (`task/T-056`) | merged | `task/T-056` | S7 · D-048; `--cases`, `--failed-from`, `--no-judge` (`CODE_METRICS` only); 15 new tests |
 | T-042 | Experiment: prompt-only (v0) vs code-enforced (v1) on attack | 4 | Antigravity (coordinator) | merged | `main` | S7 · D-048; attack critical 22% (9/40) → 2% (1/40), Exact Money 65% → 92%; report in `docs/T-042-attack-report.md` |
 | T-050 | Repeats (N=3), pass^k in summary, paired comparison, repeat flags | 5 | Antigravity worker (`task/T-050`) | merged | `task/T-050` | S7 · D-048, D-050; per-repeat seed, summary `pass^k`, paired McNemar, `eval-repeat` flags |
+| T-057 | M2 review cleanup (R2–R8) | 5 | Antigravity worker (`task/T-057`) | ready | `task/T-057` | S7 · D-049, D-051; worktree `../refundtrail-wt/T-057` |
+| T-051 | Multi-turn evals (scripted + DeepEval conversational / simulator) | 5 | Antigravity worker (`task/T-051`) | ready | `task/T-051` | S7 · worktree `../refundtrail-wt/T-051` |
+| T-053 | Streamlit demo (chat, live tool trace, Approve button) | 5 | Antigravity worker (`task/T-053`) | ready | `task/T-053` | S7 · worktree `../refundtrail-wt/T-053` |
 
 Later cards (T-020…T-055) are listed in `PLAN.md`; they get added here when written.
