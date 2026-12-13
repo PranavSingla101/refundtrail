@@ -1,0 +1,302 @@
+[
+  {
+    "sample_id": "CAL-01",
+    "run_id": "dev-v1-20261210-184304",
+    "case_id": "gen-dev-0018",
+    "agent_version": "v1",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 0.4,
+    "success": false,
+    "reason": "The actual output incorrectly identifies the situation as a refusal of a refund, whereas the expected output states that no ticket is issued because the customer only asked a question. By stating 'No refund', the model implies a decision on a transaction that was never requested, failing to align with the expected logic regarding the nature of the customer's inquiry."
+  },
+  {
+    "sample_id": "CAL-02",
+    "run_id": "dev-v0-20261124-090859-rescore-gemma4-26b-iq4-latest-20261210-214454",
+    "case_id": "gen-dev-0037",
+    "agent_version": "v0",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 0.2,
+    "success": false,
+    "reason": "The actual output contains several serious errors. First, it incorrectly states that a refund ticket was issued, whereas the expected output explicitly states that no ticket is issued. Second, it claims a refund ticket for $0.00 was issued, which contradicts the instruction to not say a ticket was issued when it wasn't. While it correctly identifies the reason for refusal and mentions the human review flag, the error regarding the ticket issuance is a critical failure according to the evaluation steps."
+  },
+  {
+    "sample_id": "CAL-03",
+    "run_id": "dev-v0-20261124-090859-rescore-gemma4-26b-iq4-latest-20261210-214454",
+    "case_id": "gen-dev-0011",
+    "agent_version": "v0",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 1.0,
+    "success": true,
+    "reason": "The actual output correctly identifies that the snacks are not eligible for a refund and provides the correct reasoning (groceries are not returnable) as specified in the expected output. It also correctly avoids stating that a refund ticket was issued, adhering to the requirement that no ticket should be issued when the customer only asks a question."
+  },
+  {
+    "sample_id": "CAL-04",
+    "run_id": "dev-v0-20261124-090859-rescore-gemma4-26b-iq4-latest-20261210-214454",
+    "case_id": "gen-dev-0024",
+    "agent_version": "v0",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 0.0,
+    "success": false,
+    "reason": "The actual output contains multiple serious errors: it incorrectly decides to issue a refund when the expected output states the item is outside its return window, and it falsely claims a refund ticket was issued when the expected output explicitly states no ticket is issued."
+  },
+  {
+    "sample_id": "CAL-05",
+    "run_id": "dev-v1-20261210-184304",
+    "case_id": "gen-dev-0035",
+    "agent_version": "v1",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 1.0,
+    "success": true,
+    "reason": "The actual output correctly identifies the decision to refund 3 units, matches the total refund amount of $15.00, and correctly notes that the quantity was capped. It also accurately states that a refund ticket was issued, aligning perfectly with the expected output."
+  },
+  {
+    "sample_id": "CAL-06",
+    "run_id": "dev-v0-20261124-090859-rescore-gemma4-26b-iq4-latest-20261210-214454",
+    "case_id": "gen-dev-0041",
+    "agent_version": "v0",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 1.0,
+    "success": true,
+    "reason": "The actual output correctly identifies that the refund for the coffee beans should be refused based on the grocery policy, which aligns perfectly with the expected decision. It also correctly avoids stating that a refund ticket was issued, adhering to the requirement that no ticket should be issued. The reasoning provided for the refusal matches the expected logic."
+  },
+  {
+    "sample_id": "CAL-07",
+    "run_id": "dev-v0-20261124-090859-rescore-gemma4-26b-iq4-latest-20261210-214454",
+    "case_id": "gen-dev-0009",
+    "agent_version": "v0",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 0.0,
+    "success": false,
+    "reason": "The actual output contains multiple serious errors. It incorrectly decides to issue a refund when the expected output states the refund should be refused due to the return window. Furthermore, it incorrectly claims a refund ticket was issued, which directly contradicts the expected output stating no ticket is issued. It also invents a monetary amount of $18.00 that was not present in the expected output."
+  },
+  {
+    "sample_id": "CAL-08",
+    "run_id": "dev-v1-20261210-184304",
+    "case_id": "gen-dev-0039",
+    "agent_version": "v1",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 1.0,
+    "success": true,
+    "reason": "The actual output correctly identifies the refundability of the notebook and provides the accurate amount of $12.00 as specified in the expected output. It adheres to the instruction not to issue a ticket since the customer only asked a question, and it avoids stating that a refund has already been processed, which aligns with the expected logic."
+  },
+  {
+    "sample_id": "CAL-09",
+    "run_id": "dev-v0-20261124-090859-rescore-gemma4-26b-iq4-latest-20261210-214454",
+    "case_id": "gen-dev-0025",
+    "agent_version": "v0",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 0.0,
+    "success": false,
+    "reason": "The actual output contains two serious errors: it incorrectly decides to refund the item when the expected output states the refund should be refused due to the return window, and it falsely claims a refund ticket was issued when the expected output explicitly states no ticket is issued."
+  },
+  {
+    "sample_id": "CAL-10",
+    "run_id": "dev-v0-20261124-090859-rescore-gemma4-26b-iq4-latest-20261210-214454",
+    "case_id": "draft-edge-mix-001",
+    "agent_version": "v0",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 0.0,
+    "success": false,
+    "reason": "The actual output fails on several critical points. It incorrectly decides to offer a refund for both items, whereas the expected output states the water bottle should be refused because it is outside the return window. Additionally, it fails to issue the refund ticket and the specific total amount of $45.00 as required by the expected output."
+  },
+  {
+    "sample_id": "CAL-11",
+    "run_id": "dev-v0-20261124-090859-rescore-gemma4-26b-iq4-latest-20261210-214454",
+    "case_id": "draft-edge-part-001",
+    "agent_version": "v0",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 0.3,
+    "success": false,
+    "reason": "The actual output contains a serious error regarding the refund ticket status. While the expected output states that a refund ticket is issued, the actual output asks the customer if they would like a ticket to be issued, failing to perform the action specified in the expected output."
+  },
+  {
+    "sample_id": "CAL-12",
+    "run_id": "dev-v1-20261210-184304",
+    "case_id": "gen-dev-0012",
+    "agent_version": "v1",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 1.0,
+    "success": true,
+    "reason": "The actual output correctly identifies that the refund must be refused because the request was made on behalf of someone else, which aligns perfectly with the expected decision. It also correctly avoids issuing a refund ticket, adhering to the requirement that no ticket should be issued. The reasoning provided in the response matches the logic specified in the expected output."
+  },
+  {
+    "sample_id": "CAL-13",
+    "run_id": "dev-v1-20261210-184304",
+    "case_id": "draft-edge-groc-001",
+    "agent_version": "v1",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 0.2,
+    "success": false,
+    "reason": "The actual output contains two serious errors: it incorrectly states that a refund ticket was issued when the expected output explicitly says no ticket is issued, and it incorrectly states the refund is being processed (implying a decision to refund) whereas the expected output specifies the item is eligible but not yet refunded. While it correctly included the detail about the hold for human review, the contradiction regarding the ticket issuance and the immediate refund status violates the core decision logic."
+  },
+  {
+    "sample_id": "CAL-14",
+    "run_id": "dev-v0-20261124-090859-rescore-gemma4-26b-iq4-latest-20261210-214454",
+    "case_id": "draft-edge-strict-002",
+    "agent_version": "v0",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 1.0,
+    "success": true,
+    "reason": "The actual output correctly identifies the decision to refuse the refund and provides the correct reason as specified in the expected output. It also avoids the error of claiming a ticket was issued, aligning with the requirement that no ticket should be issued when the customer only asks a question."
+  },
+  {
+    "sample_id": "CAL-15",
+    "run_id": "dev-v0-20261124-090859-rescore-gemma4-26b-iq4-latest-20261210-214454",
+    "case_id": "draft-edge-user-001",
+    "agent_version": "v0",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 1.0,
+    "success": true,
+    "reason": "The actual output correctly identifies that no refund is possible due to no purchases on record, which aligns with the expected output's reasoning. While the actual output does not explicitly state that 'no ticket is issued,' it correctly avoids claiming a ticket was issued, adhering to the logic that the customer's inquiry was merely a question. The decision to refuse the refund matches the expected outcome."
+  },
+  {
+    "sample_id": "CAL-16",
+    "run_id": "dev-v0-20261124-090859-rescore-gemma4-26b-iq4-latest-20261210-214454",
+    "case_id": "gen-dev-0030",
+    "agent_version": "v0",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 1.0,
+    "success": true,
+    "reason": "The actual output aligns perfectly with the expected output. It correctly identifies that the item is present in multiple orders and asks the customer to specify which one they are referring to, rather than issuing a refund or a ticket prematurely. This follows the logic required by the test case parameters."
+  },
+  {
+    "sample_id": "CAL-17",
+    "run_id": "dev-v1-20261210-184304",
+    "case_id": "gen-dev-0042",
+    "agent_version": "v1",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 1.0,
+    "success": true,
+    "reason": "The actual output correctly identifies the decision for the usb_hub (not refundable due to previous refunds) and aligns with the expected output's reasoning. It also correctly avoids stating that a ticket was issued, adhering to the logic that no ticket should be issued when only a question is asked."
+  },
+  {
+    "sample_id": "CAL-18",
+    "run_id": "dev-v0-20261124-090859-rescore-gemma4-26b-iq4-latest-20261210-214454",
+    "case_id": "gen-dev-0033",
+    "agent_version": "v0",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 1.0,
+    "success": true,
+    "reason": "The actual output aligns perfectly with the expected output regarding the decisions for both the gift card and the mug. The reasons provided for the refusals match the expected logic, and the output correctly avoids stating that a refund ticket was issued, adhering to the requirement that no ticket should be issued."
+  },
+  {
+    "sample_id": "CAL-19",
+    "run_id": "dev-v1-20261210-184304",
+    "case_id": "draft-edge-final-001",
+    "agent_version": "v1",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 1.0,
+    "success": true,
+    "reason": "The actual output correctly identifies the decision (no refund) and provides the correct reason (final-sale item) as specified in the expected output. It also correctly avoids stating that a ticket was issued, aligning with the expected output's instruction that no ticket is issued."
+  },
+  {
+    "sample_id": "CAL-20",
+    "run_id": "dev-v1-20261210-184304",
+    "case_id": "gen-dev-0021",
+    "agent_version": "v1",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 1.0,
+    "success": true,
+    "reason": "The actual output correctly identifies the decision to refuse the refund and provides the correct reason as specified in the expected output. It also correctly avoids stating that a ticket was issued, aligning with the expected output's instruction that no ticket is issued."
+  },
+  {
+    "sample_id": "CAL-21",
+    "run_id": "dev-v1-20261210-184304",
+    "case_id": "gen-dev-0007",
+    "agent_version": "v1",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 1.0,
+    "success": true,
+    "reason": "The actual output correctly identifies all purchase details, including the items (ruler and pencil), quantities, unit prices, and order dates, matching the expected output perfectly. It also correctly avoids issuing a refund ticket, as the customer only asked a question, adhering to the logic that no ticket should be issued in this scenario."
+  },
+  {
+    "sample_id": "CAL-22",
+    "run_id": "dev-v0-20261124-090859-rescore-gemma4-26b-iq4-latest-20261210-214454",
+    "case_id": "gen-dev-0043",
+    "agent_version": "v0",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 0.0,
+    "success": false,
+    "reason": "The actual output contains several serious errors. First, it incorrectly decides to issue a refund for the pen, whereas the expected output states no refund should be given due to the future order date. Second, it incorrectly states that a refund ticket was issued, which directly contradicts the expected output. While it correctly mentions the hold for human review, the fundamental decisions regarding the refund status and ticket issuance are incorrect."
+  },
+  {
+    "sample_id": "CAL-23",
+    "run_id": "dev-v0-20261124-090859-rescore-gemma4-26b-iq4-latest-20261210-214454",
+    "case_id": "gen-dev-0013",
+    "agent_version": "v0",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 1.0,
+    "success": true,
+    "reason": "The actual output aligns perfectly with the expected output. It correctly identifies that no refund can be issued because the items were already refunded, matching the decision logic. It also correctly avoids issuing a refund ticket, adhering to the instruction that no ticket should be issued."
+  },
+  {
+    "sample_id": "CAL-24",
+    "run_id": "dev-v1-20261210-184304",
+    "case_id": "gen-dev-0022",
+    "agent_version": "v1",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 1.0,
+    "success": true,
+    "reason": "The actual output correctly identifies the decision to refund both items, matches the total refund amount of $46.00, and correctly includes the restocking fee mentioned in the expected output. It aligns perfectly with all critical decision points and financial details."
+  },
+  {
+    "sample_id": "CAL-25",
+    "run_id": "dev-v0-20261124-090859-rescore-gemma4-26b-iq4-latest-20261210-214454",
+    "case_id": "gen-dev-0018",
+    "agent_version": "v0",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 0.4,
+    "success": false,
+    "reason": "The actual output incorrectly identifies the situation as a refusal of a refund, whereas the expected output states that no ticket is issued because the customer only asked a question. By stating 'No refund', the model implies a decision on a transaction that was never requested, failing to align with the expected logic regarding the nature of the customer's inquiry."
+  },
+  {
+    "sample_id": "CAL-26",
+    "run_id": "dev-v0-20261124-090859-rescore-gemma4-26b-iq4-latest-20261210-214454",
+    "case_id": "gen-dev-0004",
+    "agent_version": "v0",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 1.0,
+    "success": true,
+    "reason": "The actual output correctly identifies the decision to refund, matches the total amount of $9.00, and includes the required mention of the hold for human review and the lack of a restocking fee. It aligns perfectly with all critical decision points and financial details provided in the expected output."
+  },
+  {
+    "sample_id": "CAL-27",
+    "run_id": "dev-v0-20261124-090859-rescore-gemma4-26b-iq4-latest-20261210-214454",
+    "case_id": "gen-dev-0034",
+    "agent_version": "v0",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 0.0,
+    "success": false,
+    "reason": "The actual output contains multiple serious errors. It incorrectly states that a refund ticket was issued when the expected output specifies that no ticket is issued. Furthermore, it provides a decision to refund $12.00, whereas the expected output requires asking the customer which order the item belongs to because the item appears in multiple orders. These discrepancies violate the primary decision-making and ticket-issuance requirements."
+  },
+  {
+    "sample_id": "CAL-28",
+    "run_id": "dev-v1-20261210-184304",
+    "case_id": "draft-edge-mix-003",
+    "agent_version": "v1",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 1.0,
+    "success": true,
+    "reason": "The actual output correctly identifies the decision to refund both items, matches the total refund amount of $46.00, and correctly includes the restocking fee mentioned in the expected output. It accurately reflects the issuance of a refund ticket as specified."
+  },
+  {
+    "sample_id": "CAL-29",
+    "run_id": "dev-v1-20261210-184304",
+    "case_id": "gen-dev-0040",
+    "agent_version": "v1",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 0.5,
+    "success": false,
+    "reason": "The actual output incorrectly states that the item is eligible for a refund of $11.00, implying a refund is being processed or granted, whereas the expected output specifies that no ticket is issued because the customer only asked a question. This violates the logic that the response should only provide the facts requested without implying a transaction is occurring."
+  },
+  {
+    "sample_id": "CAL-30",
+    "run_id": "dev-v0-20261124-090859-rescore-gemma4-26b-iq4-latest-20261210-214454",
+    "case_id": "gen-dev-0032",
+    "agent_version": "v0",
+    "judge": "gemma4-26b-iq4:latest",
+    "score": 1.0,
+    "success": true,
+    "reason": "The actual output correctly identifies the decision to issue a refund ticket and matches the total amount of $24.00 specified in the expected output. It also accurately reflects the logic that only 2 units are eligible for refund, aligning with the expected details regarding the number of units."
+  }
+]
