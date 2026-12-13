@@ -14,6 +14,13 @@ Entry format:
 
 ---
 
+## 2026-12-13 · S7 · T-052 calibration tool & 30-case blind sheet merged (waiting on user labels)
+- **Done:** Merged **T-052** (`evals/calibrate.py`, `make calibrate-sheet`, `make calibrate-report`, 20 unit tests). Exported the blind 30-case `dev` sheet (`evals/calibration/labels.csv` + `sheet.md`, separate `judge_key.json`) covering `v0` rescored and `v1` (`CAL-01`..`CAL-30`). Cleaned worktree `../refundtrail-wt/T-052`.
+- **Scores:** `make verify` green on `main` (`ruff check` clean, `ruff format --check` 175 files formatted, `pytest -q` 100%).
+- **Open issues:** `T-043` decline wording; `R10` (`docs/resume-bullets.md` and `AGENTS.md` summary refresh queued for `T-055`).
+- **Waiting on user (⚠️):** fill `human_label` (`pass`/`fail`) in `evals/calibration/labels.csv` using `evals/calibration/sheet.md` (30 cases), then run `make calibrate-report`; push of `T-052` commits; go-ahead for `make eval-multiturn AGENT=v1 JUDGE=local` and final `heldout` run before `T-055` / `M3`.
+- **Next, in order:** User labels 30 cases → `make calibrate-report` → optional `make eval-multiturn AGENT=v1 JUDGE=local` + `heldout` `v1` run → **T-055** (README, `docs/eval-card.md`, `R10` docs refresh) → **M3** (`security-review` + `make review` + tag `v1.0`).
+
 ## 2026-12-13 · S7 · Three Phase 5 cards merged in parallel: T-057 (M2 cleanup), T-051 (multi-turn), T-053 (Streamlit demo)
 - **Done:** Merged **T-057** (`R2`–`R8` M2 cleanup + `D-051` `signed_in_as` enforcement in `v1` tools), **T-051** (`evals/multiturn.py`, 10-case `multiturn_dev.jsonl`, 4 DeepEval conversational metrics + `ConversationSimulator` wrapper, `make eval-multiturn`), and **T-053** (`app/demo_core.py`, `app/streamlit_app.py` with live trace and Approve/Decline buttons, `streamlit==1.68.0` in `uv.lock`). All 3 worktrees cleaned (`make task-clean`).
 - **Scores:** `uv sync --locked && make verify` green on `main` (`ruff check` clean, `ruff format --check` 171 files formatted, `pytest -q` 100%, zero LLM calls). No live multi-turn eval run yet (`make eval-multiturn AGENT=v1 JUDGE=local` ready when approved).
