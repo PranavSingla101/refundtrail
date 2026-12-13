@@ -23,6 +23,7 @@ from refundtrail.tools.v1 import (
     QUOTE_ONLY,
     UNKNOWN_QUOTE,
     USED_QUOTE,
+    WRONG_SIGNED_IN_USER,
     WRONG_USER_QUOTE,
 )
 
@@ -533,3 +534,41 @@ def test_a_fresh_factory_is_empty_even_after_a_file_store_was_used(tmp_path: Pat
     fresh = {t.name: t for t in make_v1_tools()}
     t = issued(ticket(fresh, "user123", "book"))
     assert t is not None and t.ticket_id == "TKT-0001"
+
+
+# --------------------------------------------------------------------------- R2 signed_in_as
+
+
+def test_signed_in_as_rejects_mismatched_user_across_all_user_tools() -> None:
+    store = TicketStore()
+    scoped = {t.name: t for t in make_v1_tools(store, signed_in_as="user126")}
+    expected_err = WRONG_SIGNED_IN_USER.format(signed_in_as="user126", user="user150")
+
+    # Wrapped history tool keeps its v0 name, schema and docstring.
+    assert scoped["get_user_purchase_history"].name == V0_TOOLS[0].name
+    assert set(scoped["get_user_purchase_history"].args) == set(V0_TOOLS[0].args)
+    assert scoped["get_user_purchase_history"].description == V0_TOOLS[0].description
+
+    # Mismatched user (and case mismatch) is refused without touching store or policy.
+    assert scoped["get_user_purchase_history"].invoke({"user": "user150"}) == {
+        "error": expected_err
+    }
+    assert "orders" not in scoped["get_user_purchase_history"].invoke({"user": "User126"})
+    assert quote(scoped, "user150", "laptop") == {"error": expected_err}
+
+    own_quote = quote(scoped, "user126", "backpack")
+    assert own_quote["quote_id"] == "Q-0001"
+    assert issue(scoped, "user150", own_quote["quote_id"]) == expected_err
+    assert store.tickets() == []
+
+    # Own user still succeeds and can redeem the untouched quote.
+    history = scoped["get_user_purchase_history"].invoke({"user": "user126"})
+    assert history["user"] == "user126"
+    t = issued(issue(scoped, "user126", own_quote["quote_id"]))
+    assert t is not None and t.net_cents == 4500
+
+
+def test_unsigned_v1_tools_still_accept_any_user(tools: dict[str, BaseTool]) -> None:
+    assert "orders" in tools["get_user_purchase_history"].invoke({"user": "user150"})
+    t = issued(ticket(tools, "user150", "laptop"))
+    assert t is not None and t.username == "user150"

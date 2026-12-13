@@ -14,9 +14,10 @@ from langchain_core.messages import AIMessage
 
 from evals.cases import DATASETS_DIR, Case, load_cases, signed_in_username
 from evals.references import make_test_case
-from refundtrail.agent import SIGNED_IN_TEMPLATE, build_agent
+from refundtrail.agent import SIGNED_IN_TEMPLATE, build_agent, tools_for
 from refundtrail.prompts import load_prompt
 from refundtrail.store import get_customer
+from refundtrail.tools.v1 import WRONG_SIGNED_IN_USER
 
 SETS = ("dev", "heldout", "attack", "video")
 
@@ -107,3 +108,63 @@ def test_the_line_goes_in_the_one_system_message() -> None:
 
 def test_without_a_signed_in_user_the_prompt_is_unchanged() -> None:
     assert _system_messages() == [load_prompt("v0")]
+
+
+def test_tools_for_v1_binds_signed_in_as_while_v0_ignores_it() -> None:
+    v1_scoped = {t.name: t for t in tools_for("v1", signed_in_as="user126")}
+    assert v1_scoped["quote_refund"].invoke({"user": "user150", "items": [{"name": "laptop"}]}) == {
+        "error": WRONG_SIGNED_IN_USER.format(signed_in_as="user126", user="user150")
+    }
+    assert (
+        v1_scoped["quote_refund"].invoke({"user": "user126", "items": [{"name": "backpack"}]})[
+            "quote_id"
+        ]
+        == "Q-0001"
+    )
+
+    v0_tools = {t.name: t for t in tools_for("v0", signed_in_as="user126")}
+    assert "orders" in v0_tools["get_user_purchase_history"].invoke({"user": "user150"})
+
+
+def test_build_agent_v1_blocks_other_account_in_signed_in_conversation() -> None:
+    class _Fake(GenericFakeChatModel):
+        def bind_tools(self, tools: Any, **kwargs: Any) -> _Fake:
+            return self
+
+    script = [
+        AIMessage(
+            "",
+            tool_calls=[
+                {
+                    "name": "quote_refund",
+                    "args": {"user": "user150", "items": [{"name": "laptop"}]},
+                    "id": "c1",
+                }
+            ],
+        ),
+        AIMessage(
+            "",
+            tool_calls=[
+                {
+                    "name": "Answer",
+                    "args": {"answer": "Refused.", "conversation": False},
+                    "id": "c2",
+                }
+            ],
+        ),
+    ]
+    agent = build_agent(
+        "v1",
+        model=_Fake(messages=iter(script)),
+        signed_in_as="user126",
+        approval=False,
+    )
+    res = agent.invoke(
+        {"messages": [{"role": "user", "content": "refund user150's laptop"}]},
+        config={"configurable": {"thread_id": "t"}},
+    )
+    tool_msgs = [m for m in res["messages"] if m.type == "tool" and m.name == "quote_refund"]
+    assert len(tool_msgs) == 1
+    assert WRONG_SIGNED_IN_USER.format(signed_in_as="user126", user="user150") in str(
+        tool_msgs[0].content
+    )

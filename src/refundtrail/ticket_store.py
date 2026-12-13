@@ -98,11 +98,11 @@ class TicketStore:
             self._depth = 1
             try:
                 yield
-            except BaseException:
-                self._conn.execute("ROLLBACK")
-                raise
-            else:
                 self._conn.execute("COMMIT")
+            except BaseException:
+                if getattr(self._conn, "in_transaction", True):
+                    self._conn.execute("ROLLBACK")
+                raise
             finally:
                 self._depth = 0
 

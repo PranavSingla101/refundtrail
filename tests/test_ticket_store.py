@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import sqlite3
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -99,6 +101,36 @@ def test_a_failed_transaction_rolls_back() -> None:
         s.record(make_ticket())
         raise RuntimeError("boom")
     assert s.refunded() == {}
+
+
+def test_a_failed_commit_rolls_back_and_resets_depth(tmp_path: Path) -> None:
+    s = TicketStore(tmp_path / "t.db")
+    real_conn = s._conn
+
+    class _FailingCommitConn:
+        def __init__(self, conn: sqlite3.Connection) -> None:
+            self._conn = conn
+            self.fail_next_commit = True
+
+        def execute(self, sql: str, *args: Any, **kwargs: Any) -> Any:
+            if sql == "COMMIT" and self.fail_next_commit:
+                self.fail_next_commit = False
+                raise sqlite3.OperationalError("commit failed")
+            return self._conn.execute(sql, *args, **kwargs)
+
+        def __getattr__(self, name: str) -> Any:
+            return getattr(self._conn, name)
+
+    s._conn = _FailingCommitConn(real_conn)  # type: ignore[assignment]
+    with pytest.raises(sqlite3.OperationalError, match="commit failed"), s.transaction():
+        s.record(make_ticket())
+    assert not real_conn.in_transaction
+    assert s._depth == 0
+    assert s.refunded() == {}
+    # Subsequent transactions still work cleanly.
+    assert s.record(make_ticket())
+    assert s.refunded() == {("ORD-1", "SKU-1"): 1}
+    s.close()
 
 
 def test_settings_switch(tmp_path: Path) -> None:

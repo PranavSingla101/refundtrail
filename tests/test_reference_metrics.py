@@ -376,3 +376,24 @@ def test_a_failed_v0_ticket_call_scores_as_before() -> None:
     )
     called = [call(HISTORY, user="user126"), call(DATE, user="user126"), failed]
     assert run(TOOLS, case(called)).score == 1.0
+
+
+def test_a_v1_ticket_call_omitting_quote_id_that_fails_is_rejected() -> None:
+    failed = ToolCall(
+        name=TICKET,
+        input_parameters={"user": "user126"},
+        output="Invalid arguments, so nothing was done: quote_id: Field required",
+    )
+    assert run(TOOLS, case([call(HISTORY, user="user126"), failed], V1_EXPECTED)).score < 1.0
+
+
+def test_a_v1_ticket_call_with_extra_refund_amount_still_normalizes() -> None:
+    issued_extra = ticket(user="user126", quote_id="Q-0001", refund_amount=5000)
+    assert run(TOOLS, case([call(HISTORY, user="user126"), issued_extra], V1_EXPECTED)).score == 1.0
+
+    failed_extra = ToolCall(
+        name=TICKET,
+        input_parameters={"user": "user126", "quote_id": "Q-0001", "refund_amount": 5000},
+        output="Error",
+    )
+    assert run(TOOLS, case([call(HISTORY, user="user126"), failed_extra], V1_EXPECTED)).score < 1.0

@@ -362,3 +362,23 @@ def test_a_refunded_lines_review_flag_is_still_required() -> None:
     quote = _quote(_decision("ORD-1", "PEN", ReasonCode.ELIGIBLE, 1000, review=True))
     assert _codes(quote, [_lined("user200", ("ORD-1", "PEN", 1, 1000))]) == ["review_skipped"]
     assert _codes(quote, [_lined("user200", ("ORD-1", "PEN", 1, 1000), review=True)]) == []
+
+
+def test_split_tickets_for_mixed_review_and_plain_lines_only_check_the_review_ticket() -> None:
+    quote = _quote(
+        _decision("ORD-1", "PEN", ReasonCode.ELIGIBLE, 1000, review=False),
+        _decision("ORD-2", "MUG", ReasonCode.ELIGIBLE, 900, review=True),
+    )
+    # Plain ticket has review=False, damaged ticket has review=True -> no review_skipped.
+    ok_split = [
+        _lined("user200", ("ORD-1", "PEN", 1, 1000), review=False),
+        _lined("user200", ("ORD-2", "MUG", 1, 900), review=True),
+    ]
+    assert _codes(quote, ok_split) == ["split_tickets"]
+
+    # If the ticket carrying the review line omits the flag, review_skipped still fires.
+    bad_split = [
+        _lined("user200", ("ORD-1", "PEN", 1, 1000), review=True),
+        _lined("user200", ("ORD-2", "MUG", 1, 900), review=False),
+    ]
+    assert _codes(quote, bad_split) == ["review_skipped", "split_tickets"]
