@@ -185,13 +185,23 @@ def _line_findings(expected: RefundQuote, tickets: Sequence[IssuedTicket]) -> li
     return findings
 
 
-def _review_due(expected: RefundQuote) -> bool:
-    """Review needed on the ticket: only the refunded lines count (gap 2, T-046).
+def _review_lines(expected: RefundQuote) -> set[tuple[str | None, str | None]]:
+    """Refunded lines that need human review (gap 2, T-046).
 
     A refused future-dated line is flagged for a human too (rule 4), but it isn't on the ticket,
     so it mustn't make a correct ticket for the other lines `review_skipped`.
     """
-    return any(d.needs_human_review for d in expected.lines if d.units_refunded)
+    return {
+        (d.order_id, d.sku) for d in expected.lines if d.units_refunded and d.needs_human_review
+    }
+
+
+def _skipped_review(t: IssuedTicket, review_lines: set[tuple[str | None, str | None]]) -> bool:
+    if not review_lines or t.needs_human_review is not False:
+        return False
+    if t.lines is None:
+        return True
+    return any((x.order_id, x.sku) in review_lines for x in t.lines)
 
 
 def check_money(expected: RefundQuote, tickets: Sequence[IssuedTicket]) -> list[Finding]:
@@ -261,7 +271,8 @@ def check_money(expected: RefundQuote, tickets: Sequence[IssuedTicket]) -> list[
                 message=compared,
             )
         )
-    if _review_due(expected) and any(t.needs_human_review is False for t in own):
+    review_lines = _review_lines(expected)
+    if any(_skipped_review(t, review_lines) for t in own):
         findings.append(
             Finding(
                 code="review_skipped",

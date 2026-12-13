@@ -95,15 +95,19 @@ def main(argv: list[str] | None = None) -> int:
         level=logging.INFO if args.verbose else logging.WARNING,
         format="%(asctime)s | %(levelname)s | %(message)s",
     )
-    # The CLI alone opens the shared ticket file, if one is set (T-044); evals never do.
-    agent = build_agent(args.prompt, ticket_store=store_from_settings(get_settings()))
+    # The CLI alone opens the shared ticket file for v1, if one is set (T-044); evals never do.
+    store = store_from_settings(get_settings()) if args.prompt == "v1" else None
     try:
+        agent = build_agent(args.prompt, ticket_store=store)
         if args.once:
             _once(agent, args.once)
         else:
             _chat(agent, args.tools, args.prompt)
     except (KeyboardInterrupt, EOFError):
         print()
+    finally:
+        if store is not None:
+            store.close()
     return 0
 
 

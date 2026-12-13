@@ -131,7 +131,11 @@ def _turn(
         response, part = _traced(agent, resume_command([True] * len(pending)), thread_id)
         parts.append(part)
     if len(parts) > 1 and trace:
-        trace = {**trace, "children": [c for p in parts for c in p.get("children") or ()]}
+        trace = {
+            **trace,
+            **({"output": parts[-1].get("output")} if "output" in parts[-1] else {}),
+            "children": [c for p in parts for c in p.get("children") or ()],
+        }
     return response, _without_approval_spans(trace), approved
 
 

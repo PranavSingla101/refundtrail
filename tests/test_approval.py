@@ -88,6 +88,17 @@ def test_the_reviewer_sees_user_quote_and_amount() -> None:
     assert "$45.00" in text and "$$" not in text
 
 
+def test_the_reviewer_still_sees_the_quoted_amount_when_quote_id_has_spaces() -> None:
+    script = [
+        call("get_user_purchase_history", "c1", user="user126"),
+        call("quote_refund", "c2", user="user126", items=[{"name": "backpack"}]),
+        call(TICKET_TOOL_NAME, "c3", user="user126", quote_id=" Q-0001 "),
+        call("Answer", "c4", answer="Done.", conversation=False),
+    ]
+    pending = pending_approvals(v1(script).invoke(REQUEST, CONFIG))
+    assert "(quoted refund: $45.00)" in pending[0]["description"]
+
+
 def test_approve_issues_exactly_one_ticket() -> None:
     agent = v1()
     agent.invoke(REQUEST, CONFIG)
@@ -189,6 +200,11 @@ def test_evals_auto_approve_and_keep_the_trace_shape() -> None:
     # Same spans in the raw trace, and the same trimmed trace the judges read.
     assert shape(with_pause.trace) == shape(without.trace)
     assert trim_trace(with_pause.trace) == trim_trace(without.trace)
+    assert "__interrupt__" not in with_pause.trace["output"]
+    assert (
+        with_pause.trace["output"]["structured_response"]
+        == without.trace["output"]["structured_response"]
+    )
     assert with_pause.trace["auto_approved"] == 1
     assert "auto_approved" not in without.trace
 

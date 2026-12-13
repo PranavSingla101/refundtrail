@@ -74,21 +74,30 @@ def build_model(settings: Settings | None = None, *, seed: int | None = None) ->
     )
 
 
-def tools_for(version: str, ticket_store: TicketStore | None = None) -> list[BaseTool]:
+def tools_for(
+    version: str,
+    ticket_store: TicketStore | None = None,
+    *,
+    signed_in_as: str | None = None,
+) -> list[BaseTool]:
     """The tools of an agent version. v1's are new on every call, each with its own quote book.
 
     `ticket_store` is v1's ticket store; None means a fresh in-memory one (evals, tests). v0
-    ignores it: its ticket tool keeps no store.
+    ignores it: its ticket tool keeps no store. `signed_in_as` binds v1 tools to one username
+    (D-051); v0 ignores it too.
     """
     if version == "v0":
         return list(V0_TOOLS)
     if version == "v1":
-        return make_v1_tools(ticket_store)
+        return make_v1_tools(ticket_store, signed_in_as=signed_in_as)
     raise ValueError(f"unknown agent version {version!r}; expected one of {AGENT_VERSIONS}")
 
 
 def _quote_total(messages: Sequence[Any], quote_id: Any) -> str | None:
     """The total of the quote a ticket call names, read from that quote's tool message, if any."""
+    wanted = quote_id.strip() if isinstance(quote_id, str) else quote_id
+    if wanted is None:
+        return None
     for m in reversed(messages):
         if getattr(m, "type", None) != "tool" or getattr(m, "name", None) != "quote_refund":
             continue
@@ -101,7 +110,7 @@ def _quote_total(messages: Sequence[Any], quote_id: Any) -> str | None:
                     content = ast.literal_eval(content)
                 except (ValueError, SyntaxError):
                     continue
-        if isinstance(content, Mapping) and content.get("quote_id") == quote_id:
+        if isinstance(content, Mapping) and content.get("quote_id") == wanted:
             total = content.get("total_refund")  # already formatted, e.g. "$45.00"
             return None if total is None else str(total)
     return None
@@ -149,7 +158,7 @@ def build_agent(
     `seed` overrides `Settings.agent_seed` when `model` is None (used for per-repeat runs).
     """
     tools = tools_for(
-        version, ticket_store
+        version, ticket_store, signed_in_as=signed_in_as
     )  # first, so an unknown version fails before any file is read
     prompt = load_prompt(version)
     if signed_in_as is not None:

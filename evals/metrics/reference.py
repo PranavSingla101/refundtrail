@@ -78,7 +78,7 @@ def _normalized(call: ToolCall, *, actual: bool = False) -> ToolCall:
     params = dict(call.input_parameters or {})
     is_v1 = "quote_id" in params or "items" in params
     name = call.name
-    if call.name == TICKET_TOOL and is_v1 and "refund_amount" not in params:
+    if call.name == TICKET_TOOL and (is_v1 or "refund_amount" not in params):
         if actual and issued_ticket(call) is None:
             # The tool returned a refusal or an error, not a Ticket. v0 calls are left alone
             # (their scores are frozen by the snapshot test; Exact Money covers their money).
