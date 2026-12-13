@@ -37,5 +37,6 @@ Only the **coordinator** edits this file. Statuses: `draft` → `ready` (card wr
 | T-057 | M2 review cleanup (R2–R8) | 5 | Antigravity worker (`task/T-057`) | merged | `task/T-057` | S7 · D-049, D-051; `signed_in_as` v1 tool binding, `Tool Correctness` & per-line `review_skipped`, trace output, `COMMIT` rollback, `cli.py` cleanup |
 | T-051 | Multi-turn evals (scripted + DeepEval conversational / simulator) | 5 | Antigravity worker (`task/T-051`) | merged | `task/T-051` | S7 · `evals/multiturn.py`, 10-case `multiturn_dev.jsonl`, 4 DeepEval conversational metrics + `ConversationSimulator` |
 | T-053 | Streamlit demo (chat, live tool trace, Approve button) | 5 | Antigravity worker (`task/T-053`) | merged | `task/T-053` | S7 · `app/demo_core.py`, `app/streamlit_app.py` (`make demo`), `streamlit==1.68.0`, 8 tests incl. `AppTest` |
+| T-052 | Judge calibration: 30-case labelling sheet & agreement scorer | 5 | Antigravity worker (`task/T-052`) | ready | `task/T-052` | S7 · `evals/calibrate.py`, 30-case blind dev sheet; worktree `../refundtrail-wt/T-052` |
 
 Later cards (T-020…T-055) are listed in `PLAN.md`; they get added here when written.
