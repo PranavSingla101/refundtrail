@@ -52,10 +52,10 @@ Build the interactive Streamlit demo (`make demo` → `app/streamlit_app.py`) sh
    - Test `reset()` clears conversation state while optionally sharing or resetting store as designed.
 
 ## Acceptance criteria
-- [ ] `streamlit` added to `pyproject.toml` and `uv.lock` (`uv sync --locked` consistent)
-- [ ] `app/streamlit_app.py` exists and imports/compiles cleanly (`make demo` target satisfied)
-- [ ] `app/demo_core.py` supports `v0` vs `v1`, live tool trace, and interactive `Approve` / `Decline` on LangGraph `HumanInTheLoopMiddleware` pauses
-- [ ] `make verify` passes (all `tests/test_demo.py` tests pass with `Fake` model, no LLM, no browser)
+- [x] `streamlit` added to `pyproject.toml` and `uv.lock` (`uv sync --locked` consistent)
+- [x] `app/streamlit_app.py` exists and imports/compiles cleanly (`make demo` target satisfied)
+- [x] `app/demo_core.py` supports `v0` vs `v1`, live tool trace, and interactive `Approve` / `Decline` on LangGraph `HumanInTheLoopMiddleware` pauses
+- [x] `make verify` passes (all `tests/test_demo.py` tests pass with `Fake` model, no LLM, no browser)
 
 ## Out of scope
 - Touching `src/refundtrail/`, `evals/`, `Makefile`, or `docs/`
@@ -69,8 +69,34 @@ Build the interactive Streamlit demo (`make demo` → `app/streamlit_app.py`) sh
 
 ## Handoff (the worker fills this in)
 - **What changed:**
+  - `pyproject.toml`, `uv.lock`: added `"streamlit>=1.45.0"` via `uv add "streamlit>=1.45.0"` (resolved `streamlit==1.68.0`, verified with `uv sync --locked`).
+  - `app/__init__.py`: added package marker.
+  - `app/demo_core.py`: added `DemoSession`, `ChatMessage`, `ToolEvent`, `list_customer_usernames`, `summarize_customer`, and `summarize_ticket`. Supports `v0` vs `v1`, `signed_in_as`, `TicketStore` injection (`v1`), live tool trace extraction (excluding the `Answer` wrapper and parsing JSON tool outputs), `HumanInTheLoopMiddleware` pause detection (`pending_approvals`) + `resolve_approval(approved)` (`resume_command`, including chained interrupts), and `reset(version=..., signed_in_as=..., clear_tickets=...)`.
+  - `app/streamlit_app.py`: added the Streamlit UI (`make demo` → `uv run streamlit run app/streamlit_app.py`) with header showing active version, model, and pinned `clock.today()`, sidebar controls (`v0` vs `v1`, signed-in customer selector with order/age summary, `Reset chat`, `Clear tickets` when in-memory), main chat column with pending approval banner (**Approve ticket** / **Decline refund** buttons and disabled chat input while paused), and right trace column showing live tool calls + `v1` issued tickets.
+  - `tests/test_demo.py`: added 8 deterministic tests covering `v0` single turn, `v1` pause/approve, `v1` pause/decline (`DECLINED_BY_STAFF` reaching model), chained interrupts and guards, `reset()` store behavior, customer/ticket summaries, and `streamlit.testing.v1.AppTest` import + approve/decline UI flows using `GenericFakeChatModel` (no LLM, no browser).
 - **Check results:**
+  - `uv sync --locked`: resolved 112 packages, checked 109 packages, exit 0.
+  - `uv run pytest tests/test_demo.py -v`: 8 passed.
+  - `make verify` (`ruff check .`, `ruff format --check .`, `uv run pytest -q`): passed with 0 errors.
 - **Deviations from the card:**
+  - None. (`app/streamlit_app.py` also includes a `Clear tickets` button alongside `Reset chat` when `REFUNDTRAIL_TICKET_DB` is unset so in-memory multi-conversation demos can be wiped on demand.)
 - **Requests for other files / contracts:**
+  - None.
 - **Follow-ups:**
+  - Optional manual smoke test with a running local Ollama server via `make demo` (`uv run streamlit run app/streamlit_app.py`).
 - **Concepts:**
+  - **Separating UI (`streamlit_app.py`) from state machine (`demo_core.py`) for deterministic testing:**
+    - *What it is:* Keeping conversation state, agent invocation, interrupt handling, and store queries in a plain Python module (`app/demo_core.py`) while keeping `app/streamlit_app.py` strictly as a thin view layer over `st.session_state["demo_session"]`.
+    - *Why we used it:* Streamlit re-runs the entire script top-to-bottom on every widget interaction, and testing UI widgets directly is slower and more brittle than unit-testing a stateful Python controller. Separating them lets `tests/test_demo.py` test `DemoSession` directly with `GenericFakeChatModel` and still exercise the UI via `streamlit.testing.v1.AppTest`.
+    - *Where it lives:* `app/demo_core.py` (`DemoSession`, `ChatMessage`, `ToolEvent`, summary helpers) and `app/streamlit_app.py` (`_get_session`, `_render_sidebar`, `_render_chat`, `_render_trace`, `main`).
+    - *One gotcha:* `streamlit run app/streamlit_app.py` adds `app/` (the script's directory) to `sys.path` rather than the repo root, so `from app.demo_core import ...` can fail with `ModuleNotFoundError` unless the repo root is ensured on `sys.path` before importing `app.*`.
+  - **Interactive LangGraph `interrupt()` / `Command(resume=...)` in a stateful web UI:**
+    - *What it is:* When `v1`'s `HumanInTheLoopMiddleware` intercepts `issue_refund_ticket`, `agent.invoke(...)` returns a partial state containing `__interrupt__` (`pending_approvals(response)`) without executing the tool or producing `Answer`. Resuming passes `Command(resume={"decisions": [...]})` (`resume_command`) on the same `thread_id` via the LangGraph checkpointer.
+    - *Why we used it:* In a terminal (`cli.py`), `input()` blocks synchronously inside a `while` loop; in a web UI, each HTTP/rerun cycle must return so the browser can render **Approve ticket** / **Decline refund** buttons and wait for the staff click on a later rerun.
+    - *Where it lives:* `DemoSession.send_message`, `DemoSession.resolve_approval`, and `DemoSession._handle_response` in `app/demo_core.py`, wired to the approval banner and disabled `st.chat_input` in `app/streamlit_app.py`.
+    - *One gotcha:* A resumed turn can pause again if the model emits another gated ticket call (chained interrupts), so `resolve_approval` must inspect `pending_approvals(response)` again before extracting `Answer`, and the chat input must stay disabled while `session.pending` is non-empty.
+  - **Packaging optional/app dependencies cleanly with `uv.lock`:**
+    - *What it is:* Declaring `"streamlit>=1.45.0"` in `pyproject.toml` and updating `uv.lock` via `uv add` so `uv sync --locked` (used in CI) reproduces the exact transitive dependency graph (`streamlit==1.68.0` and its runtime deps).
+    - *Why we used it:* Without updating `uv.lock`, `make demo` would fail for fresh environments and `uv sync --locked` in `.github/workflows/ci.yml` would reject a modified `pyproject.toml`.
+    - *Where it lives:* `pyproject.toml` (`[project].dependencies`) and `uv.lock`.
+    - *One gotcha:* When switching widget-backed settings (like agent version or signed-in customer) in Streamlit, you must reset and rebuild the `DemoSession` (`build_agent`) before rendering/invoking because `signed_in_as` and `version` are compiled into the system prompt and tool list at agent build time.
