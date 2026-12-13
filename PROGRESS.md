@@ -14,6 +14,13 @@ Entry format:
 
 ---
 
+## 2026-12-13 · S7 · Three Phase 5 cards merged in parallel: T-057 (M2 cleanup), T-051 (multi-turn), T-053 (Streamlit demo)
+- **Done:** Merged **T-057** (`R2`–`R8` M2 cleanup + `D-051` `signed_in_as` enforcement in `v1` tools), **T-051** (`evals/multiturn.py`, 10-case `multiturn_dev.jsonl`, 4 DeepEval conversational metrics + `ConversationSimulator` wrapper, `make eval-multiturn`), and **T-053** (`app/demo_core.py`, `app/streamlit_app.py` with live trace and Approve/Decline buttons, `streamlit==1.68.0` in `uv.lock`). All 3 worktrees cleaned (`make task-clean`).
+- **Scores:** `uv sync --locked && make verify` green on `main` (`ruff check` clean, `ruff format --check` 171 files formatted, `pytest -q` 100%, zero LLM calls). No live multi-turn eval run yet (`make eval-multiturn AGENT=v1 JUDGE=local` ready when approved).
+- **Open issues:** `T-043` decline wording; `R10` (`docs/resume-bullets.md` and `AGENTS.md` summary refresh queued for `T-055`).
+- **Waiting on user (⚠️):** push of local commits; go-ahead for `make eval-multiturn AGENT=v1 JUDGE=local` (or `NO_JUDGE=1`) and/or next cards (**T-052** 30-case human labelling sheet, **T-055** README + eval card, **M3** `v1.0`).
+- **Next, in order:** `make eval-multiturn AGENT=v1 JUDGE=local` (optional baseline) → **T-052** (labelling sheet + 30 user labels + judge agreement report) → **T-055** (README, eval card, docs refresh) → **M3** (`security-review` + `make review` + final `heldout`/`dev` `v1` runs + tag `v1.0`).
+
 ## 2026-12-13 · S7 · T-050 paired N=3 repeats on 20 failed/flipped dev cases: Exact Money pass^3 65% → 100% (p = 0.016)
 - **Done:** Ran paired `N=3` repeats (`D-048`, `D-050`: `temperature=0`, seeds `42/43/44`, Ollama `0.40.22`, local Qwen + Gemma, $0, 0 errors) on the 20 failed/flipped dev cases: `dev-v0-20261213-153833-part` (60 runs, 39 min) and `dev-v1-20261213-161751-part` (60 runs, 38 min). Committed both runs and the paired compare report.
 - **Scores (`v0` → `v1` on the 20-case slice, `N=3`):**
