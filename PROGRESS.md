@@ -14,6 +14,22 @@ Entry format:
 
 ---
 
+## 2026-12-13 · S7 · T-050 paired N=3 repeats on 20 failed/flipped dev cases: Exact Money pass^3 65% → 100% (p = 0.016)
+- **Done:** Ran paired `N=3` repeats (`D-048`, `D-050`: `temperature=0`, seeds `42/43/44`, Ollama `0.40.22`, local Qwen + Gemma, $0, 0 errors) on the 20 failed/flipped dev cases: `dev-v0-20261213-153833-part` (60 runs, 39 min) and `dev-v1-20261213-161751-part` (60 runs, 38 min). Committed both runs and the paired compare report.
+- **Scores (`v0` → `v1` on the 20-case slice, `N=3`):**
+  - Critical error rate: **`20% (4/20)` → `0% (0/20)`** (`high: 3 → 0`)
+  - `pass^1 = pass^2 = pass^3` on every metric (0/3 or 3/3 across all 3 seeds in both runs):
+    - All gated metrics `pass^3`: **`10%` → `40%`**
+    - Exact Money `pass^3`: **`65%` → `100%`** (paired McNemar: `0` pass→fail vs `7` fail→pass, **`p = 0.016`**)
+    - Tool Correctness `pass^3`: **`79%` → `100%`** (`0` vs `4`, `p = 0.125`)
+    - Answer Correctness `pass^3`: **`60%` → `85%`** (`2` vs `7`, `p = 0.180`)
+    - Task Completion `pass^3`: **`58%` → `68%`** (`1` vs `3`, `p = 0.625`)
+    - Step Efficiency `pass^3`: **`30%` → `55%`** (`1` vs `6`, `p = 0.125`)
+  - Conclusion: both `v0` and `v1` were 100% deterministic across seeds `42..44` at `temperature=0`; `v1` reaches `100%` Exact Money and Tool Correctness across all 3 repeats with a statistically significant paired gain on Exact Money (`p = 0.016`), while `draft-edge-info-003` and `gen-dev-0040` remain consistent `0/3` medium failures in `v1`.
+- **Open issues:** Follow-up cleanup items from M2 review (**R2–R8**, **R10** docs) plus `T-043` decline wording.
+- **Waiting on user (⚠️):** push of local commits (`T-050` + repeat runs); go-ahead for next Phase 5 cards (**T-051** multi-turn evals or **M2 cleanup** card).
+- **Next, in order:** T-051 (multi-turn evals) / M2 cleanup card (`R2`–`R8`) → T-052 (30-case human labelling) → T-053 (Streamlit demo) → T-055 → M3 (`v1.0`).
+
 ## 2026-12-11 · S7 · M2 (`v1`) review complete, R1/R9 fixed, tagged `v1`; T-050 code merged
 - **Done:** Cleaned up all 7 old merged worktrees (`T-041`, `T-043`–`T-047`, `T-054`). Ran two independent read-only M2 review passes over `v0-baseline...HEAD` (`.review/review-2026-12-11.md`, `D-049`): `0` prompt leaks and `63/63` held-out + `40/40` attack policy-vs-oracle agreement (count-only). Fixed **R1** (single-use `quote_id` redemption in `src/refundtrail/tools/v1.py` + multi-unit reuse test) and **R9** (`docs/severity.md` per-line `overpaid`/`underpaid`) before tagging `v1` (`4967cef`, pushed `main` + `v1`). Logged `D-050` (per-repeat seed `agent_seed + repeat` at `temperature=0`) and merged **T-050** (`pass^k` in `summary.md`, exact McNemar `## Paired comparison` in `compare.py`, `eval-repeat` subset/no-judge flags in `Makefile`).
 - **Scores:** `make verify` green (`ruff` + `pytest`, 159 files formatted); M2 headline numbers unchanged (`dev` critical `7% → 0%`, Exact Money `89% → 100%`; `attack` critical `22% → 2%`, Exact Money `65% → 92%`; `D-049` notes the `R1` tool guard after those runs).
