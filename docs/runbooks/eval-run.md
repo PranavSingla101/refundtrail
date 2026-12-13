@@ -45,3 +45,12 @@ Keep full runs for milestones. While iterating on dev:
   - `make eval-repeat SET=dev AGENT=v1 CASES=gen-dev-0001,gen-dev-0002 N=3`
 - **Scoring/rubric change only:** use `make rescore RUN=<run_id> JUDGE=<model>` to re-score stored traces without re-running the agent.
 - **Full milestone check:** run `make eval SET=dev AGENT=v1` (all cases, with judge) only at milestones, then `make compare A=<prev_full> B=<new_full>`. `make compare` also works between a full run and a subset/`NO_JUDGE=1` run (shared cases only, with warnings).
+
+## Multi-turn dev evals
+
+Scripted multi-turn conversations (`evals/datasets/multiturn_dev.jsonl`) test cross-turn state (`InMemorySaver` + `Ledger`), missing usernames, ambiguous orders, question-then-request transitions, and damage follow-ups:
+
+- **With conversational judge metrics:** `make eval-multiturn AGENT=v1 JUDGE=local`
+  - Scores `Exact Money`, `Tool Correctness`, and DeepEval's 4 conversational metrics (`Conversation Completeness`, `Knowledge Retention`, `Role Adherence`, `Turn Relevancy`, threshold `0.8`), writing `meta.json`, `scores.json`, `traces.jsonl`, and `summary.md` under `evals/results/multiturn-<agent>-<ts>/`.
+- **Code metrics only:** `make eval-multiturn AGENT=v1 NO_JUDGE=1` (also supports `CASE=` and `CASES=`).
+- **Simulated user (`ConversationSimulator`):** `uv run python -m evals.multiturn --agent v1 --judge local --simulate` (optional `--max-turns N`, default `6`). Requires a judge/simulator model and interleaves agent + simulator calls per turn.

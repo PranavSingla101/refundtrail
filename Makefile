@@ -26,7 +26,7 @@ NO_JUDGE_ARG    := $(if $(filter-out 0 false no,$(NO_JUDGE)),--no-judge,)
 need = @test -e $(1) || { echo "⏳ $(1) doesn't exist yet. It's built in card $(2) (see PLAN.md)."; exit 1; }
 
 .PHONY: help setup check-models lint format test verify eval-smoke eval eval-repeat eval-resume \
-	    rescore compare task task-clean board review demo chat datasets
+	    eval-multiturn rescore compare task task-clean board review demo chat datasets
 
 help: ## List commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-14s\033[0m %s\n",$$1,$$2}'
@@ -63,6 +63,10 @@ eval: ## Run SET (dev|heldout|attack|video), AGENT (v0|v1). Optional CASES=, FAI
 eval-repeat: ## N repeats per case on SET (for pass^k). Optional CASE=, CASES=, FAILED_FROM=, NO_JUDGE=1
 	$(call need,evals/run_all.py,T-050)
 	scripts/with_lock.sh uv run python -m evals.run_all --set $(SET) --agent $(AGENT) --repeat $(N) $(JUDGE_ARG) $(CASE_ARG) $(CASES_ARG) $(FAILED_FROM_ARG) $(NO_JUDGE_ARG)
+
+eval-multiturn: ## Multi-turn dev evals: AGENT (v0|v1), JUDGE=, NO_JUDGE=1, CASE=, CASES=
+	$(call need,evals/multiturn.py,T-051)
+	scripts/with_lock.sh uv run python -m evals.multiturn --agent $(AGENT) $(JUDGE_ARG) $(CASE_ARG) $(CASES_ARG) $(NO_JUDGE_ARG)
 
 eval-resume: ## Resume a run stopped by quota: RUN=<run_id>
 	$(call need,evals/run_all.py,T-032)
