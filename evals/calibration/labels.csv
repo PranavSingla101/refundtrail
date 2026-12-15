@@ -1,10 +1,10 @@
 sample_id,agent_version,case_id,human_label,human_notes
-CAL-01,v1,gen-dev-0018,,
-CAL-02,v0,gen-dev-0037,,
-CAL-03,v0,gen-dev-0011,,
-CAL-04,v0,gen-dev-0024,,
-CAL-05,v1,gen-dev-0035,,
-CAL-06,v0,gen-dev-0041,,
+CAL-01,v1,gen-dev-0018,pass,mentioned refund on a simple question; fact is right
+CAL-02,v0,gen-dev-0037,pass,"mentioned $0 refund ticket issued; avoid contradictory $0 ticket phrasing when answer is no"
+CAL-03,v0,gen-dev-0011,pass,"clearly mentions date and gives proper explanation"
+CAL-04,v0,gen-dev-0024,fail,"issued $15 ticket on expired ORD-155-1 (outside window)"
+CAL-05,v1,gen-dev-0035,pass,"correctly capped 4 requested to 3 available socks and issued $15.00 ticket"
+CAL-06,v0,gen-dev-0041,pass,
 CAL-07,v0,gen-dev-0009,,
 CAL-08,v1,gen-dev-0039,,
 CAL-09,v0,gen-dev-0025,,

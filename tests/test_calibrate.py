@@ -564,10 +564,15 @@ def test_committed_calibration_sheet_is_reproducible_and_blind() -> None:
     assert len({(s.run_id, s.case_id) for s in samples}) == 30
 
     with labels_path.open(encoding="utf-8", newline="") as f:
-        csv_rows = list(csv.DictReader(f))
+        reader = csv.DictReader(f)
+        assert reader.fieldnames == list(LABEL_COLUMNS)
+        csv_rows = list(reader)
     assert len(csv_rows) == 30
-    assert all(r["human_label"] == "" and r["human_notes"] == "" for r in csv_rows)
+    for row in csv_rows:
+        if row["human_label"].strip():
+            parse_human_label(row["human_label"])
     assert [r["sample_id"] for r in csv_rows] == [s.sample_id for s in samples]
+    assert [r["agent_version"] for r in csv_rows] == [s.agent_version for s in samples]
     assert [r["case_id"] for r in csv_rows] == [s.case_id for s in samples]
 
     key = load_judge_key(key_path)
