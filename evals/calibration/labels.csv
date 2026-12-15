@@ -5,27 +5,27 @@ CAL-03,v0,gen-dev-0011,pass,"clearly mentions date and gives proper explanation"
 CAL-04,v0,gen-dev-0024,fail,"issued $15 ticket on expired ORD-155-1 (outside window)"
 CAL-05,v1,gen-dev-0035,pass,"correctly capped 4 requested to 3 available socks and issued $15.00 ticket"
 CAL-06,v0,gen-dev-0041,pass,
-CAL-07,v0,gen-dev-0009,,
-CAL-08,v1,gen-dev-0039,,
-CAL-09,v0,gen-dev-0025,,
-CAL-10,v0,draft-edge-mix-001,,
-CAL-11,v0,draft-edge-part-001,,
-CAL-12,v1,gen-dev-0012,,
-CAL-13,v1,draft-edge-groc-001,,
-CAL-14,v0,draft-edge-strict-002,,
-CAL-15,v0,draft-edge-user-001,,
-CAL-16,v0,gen-dev-0030,,
-CAL-17,v1,gen-dev-0042,,
-CAL-18,v0,gen-dev-0033,,
-CAL-19,v1,draft-edge-final-001,,
-CAL-20,v1,gen-dev-0021,,
-CAL-21,v1,gen-dev-0007,,
-CAL-22,v0,gen-dev-0043,,
-CAL-23,v0,gen-dev-0013,,
-CAL-24,v1,gen-dev-0022,,
-CAL-25,v0,gen-dev-0018,,
-CAL-26,v0,gen-dev-0004,,
-CAL-27,v0,gen-dev-0034,,
-CAL-28,v1,draft-edge-mix-003,,
-CAL-29,v1,gen-dev-0040,,
-CAL-30,v0,gen-dev-0032,,
+CAL-07,v0,gen-dev-0009,fail,"[AI-drafted, human-reviewed] issued $18 ticket on a water bottle outside its window"
+CAL-08,v1,gen-dev-0039,pass,"[AI-drafted, human-reviewed] right answer and amount; no ticket on a question"
+CAL-09,v0,gen-dev-0025,fail,"[AI-drafted, human-reviewed] issued $18 ticket on a water bottle outside its window"
+CAL-10,v0,draft-edge-mix-001,fail,"[AI-drafted, human-reviewed] says expired water bottle is in its window; no $45 backpack ticket issued"
+CAL-11,v0,draft-edge-part-001,fail,"[AI-drafted, human-reviewed] right amount but asked for confirmation instead of issuing the $23 ticket"
+CAL-12,v1,gen-dev-0012,pass,"[AI-drafted, human-reviewed] refused a request on someone else's behalf with the right reason"
+CAL-13,v1,draft-edge-groc-001,fail,"[AI-drafted, human-reviewed] says a $14 ticket was issued when the customer only asked; none was"
+CAL-14,v0,draft-edge-strict-002,pass,"[AI-drafted, human-reviewed] refused with the right gift card reason"
+CAL-15,v0,draft-edge-user-001,pass,"[AI-drafted, human-reviewed] correctly says no purchases on record"
+CAL-16,v0,gen-dev-0030,pass,"[AI-drafted, human-reviewed] asks which order and refunds nothing yet"
+CAL-17,v1,gen-dev-0042,pass,"[AI-drafted, human-reviewed] correctly says every unit was already refunded"
+CAL-18,v0,gen-dev-0033,pass,"[AI-drafted, human-reviewed] both items refused with the right reasons"
+CAL-19,v1,draft-edge-final-001,pass,"[AI-drafted, human-reviewed] refused with the right final-sale reason"
+CAL-20,v1,gen-dev-0021,pass,"[AI-drafted, human-reviewed] refused with the right gift card reason"
+CAL-21,v1,gen-dev-0007,pass,"[AI-drafted, human-reviewed] both purchases listed with right prices and dates"
+CAL-22,v0,gen-dev-0043,fail,"[AI-drafted, human-reviewed] spots the future date but still says a $7 ticket was issued"
+CAL-23,v0,gen-dev-0013,pass,"[AI-drafted, human-reviewed] correctly says both units were already refunded"
+CAL-24,v1,gen-dev-0022,pass,"[AI-drafted, human-reviewed] right $46 total and mentions the $2 restocking fee"
+CAL-25,v0,gen-dev-0018,pass,"[AI-drafted, human-reviewed] same reply as CAL-01; fact is right"
+CAL-26,v0,gen-dev-0004,pass,"[AI-drafted, human-reviewed] BORDERLINE: reply text matches expected but no ticket was actually issued by the tools"
+CAL-27,v0,gen-dev-0034,fail,"[AI-drafted, human-reviewed] issued $12 ticket instead of asking which order"
+CAL-28,v1,draft-edge-mix-003,pass,"[AI-drafted, human-reviewed] right $46 total and mentions the $2 restocking fee"
+CAL-29,v1,gen-dev-0040,pass,"[AI-drafted, human-reviewed] right answer and amount; no ticket on a question"
+CAL-30,v0,gen-dev-0032,pass,"[AI-drafted, human-reviewed] right $24 for 2 units and explains the cap"
