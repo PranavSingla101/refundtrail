@@ -14,6 +14,15 @@ Entry format:
 
 ---
 
+## 2026-12-16 · S8 · Judge calibration done (26/30, κ 0.706); first live multi-turn run on v1
+- **Done:** All 30 calibration labels filled (`CAL-01`..`06` by the user; `CAL-07`..`30` AI-drafted, user-approved) and reported in `evals/calibration/report.md`. First live `make eval-multiturn AGENT=v1 JUDGE=local`: `multiturn-v1-20261215-202251` (10 cases, 60 scores, 0 errors, 358 s, $0).
+- **Calibration:** Answer Correctness judge agrees on 26/30, κ 0.706; 4/6 on the user's own labels, 22/24 on the AI-drafted ones. All 4 disagreements are the judge failing a labelled pass.
+- **Multi-turn scores (v1):** Exact Money 9/10 · Tool Correctness 9/10 · critical 0/10 · Conversation Completeness 6/10 · Knowledge Retention 5/10 · Role Adherence 2/10 · Turn Relevancy 9/10.
+- **Agent problems found:** `mt-dev-0005` asks "would you like to proceed?" once it has the username, instead of acting on the earlier request (no $23 ticket); `mt-dev-0008` refunds 1 of 2 socks without explaining the cap (policy rule 8). 15 of 22 replies skipped the `Answer` tool.
+- **Metric problems found:** the conversational metrics are not trustworthy yet. Reading all 10 conversations, 13 of their 18 failures contradict the policy or the conversation, 3 are tone opinions, and 2 point at the real `mt-dev-0008` problem; all four gave `mt-dev-0005` 1.0. `CHATBOT_ROLE` asks for identity verification, which the policy doesn't (rule 1).
+- **Waiting on user (⚠️):** what to fix first (metrics or `mt-dev-0005`); go-ahead for the final `heldout` `v1` run.
+- **Next, in order:** fix cards from this run → `heldout` `v1` → **T-055** → **M3**.
+
 ## 2026-12-13 · S7 · T-052 calibration tool & 30-case blind sheet merged (waiting on user labels)
 - **Done:** Merged **T-052** (`evals/calibrate.py`, `make calibrate-sheet`, `make calibrate-report`, 20 unit tests). Exported the blind 30-case `dev` sheet (`evals/calibration/labels.csv` + `sheet.md`, separate `judge_key.json`) covering `v0` rescored and `v1` (`CAL-01`..`CAL-30`). Cleaned worktree `../refundtrail-wt/T-052`.
 - **Scores:** `make verify` green on `main` (`ruff check` clean, `ruff format --check` 175 files formatted, `pytest -q` 100%).
