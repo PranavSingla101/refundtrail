@@ -22,6 +22,7 @@ from refundtrail.prompts import load_prompt
 from refundtrail.ticket_claims import TicketClaimCheck
 from refundtrail.ticket_store import TicketStore
 from refundtrail.tools import V0_TOOLS, make_v1_tools
+from refundtrail.username_check import UsernameCheck
 
 AGENT_VERSIONS: tuple[str, ...] = ("v0", "v1")
 
@@ -171,6 +172,8 @@ def build_agent(
     middleware: list[AgentMiddleware] = []
     if version == "v1":
         middleware += [TicketClaimCheck(), DamageClaimCheck()]
+        if signed_in_as is None:  # signed in, the tools accept only that account (D-051)
+            middleware.append(UsernameCheck())
     if approval:
         middleware.append(approval_middleware())
     return create_agent(

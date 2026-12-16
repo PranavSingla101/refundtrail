@@ -251,5 +251,5 @@ def test_cli_only_yes_approves(monkeypatch: pytest.MonkeyPatch, typed: str, appr
 
 
 def test_cli_approve_issues_the_ticket() -> None:
-    _, _, msgs = cli._ask(v1(), "t", "refund", approve=lambda _r: True)
+    _, _, msgs = cli._ask(v1(), "t", "user126: refund my backpack", approve=lambda _r: True)
     assert [t.net_cents for t in tickets_from_tools(tools_called(msgs))] == [4500]
