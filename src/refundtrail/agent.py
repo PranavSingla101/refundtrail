@@ -8,7 +8,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from langchain.agents import create_agent
-from langchain.agents.middleware import HumanInTheLoopMiddleware
+from langchain.agents.middleware import AgentMiddleware, HumanInTheLoopMiddleware
 from langchain_core.language_models import BaseChatModel
 from langchain_core.tools import BaseTool
 from langchain_ollama import ChatOllama
@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 
 from refundtrail.config import Settings, get_settings
 from refundtrail.prompts import load_prompt
+from refundtrail.ticket_claims import TicketClaimCheck
 from refundtrail.ticket_store import TicketStore
 from refundtrail.tools import V0_TOOLS, make_v1_tools
 
@@ -165,13 +166,17 @@ def build_agent(
         prompt += SIGNED_IN_TEMPLATE.format(username=signed_in_as)
     if approval is None:
         approval = version == "v1"
+    # v1 only: v0 stays exactly as tagged, with its policy and its promises in the prompt alone.
+    middleware: list[AgentMiddleware] = [TicketClaimCheck()] if version == "v1" else []
+    if approval:
+        middleware.append(approval_middleware())
     return create_agent(
         model=model if model is not None else build_model(seed=seed),
         tools=tools,
         system_prompt=prompt,
         response_format=Answer,
         # The pause is a LangGraph interrupt: the checkpointer keeps the paused state to resume.
-        middleware=[approval_middleware()] if approval else [],
+        middleware=middleware,
         checkpointer=checkpointer or InMemorySaver(),
     )
 
