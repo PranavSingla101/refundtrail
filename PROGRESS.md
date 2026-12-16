@@ -14,6 +14,13 @@ Entry format:
 
 ---
 
+## 2026-12-16 · S8 · T-059 merged: v1 finishes open requests and checks its own claims in code
+- **Done:** v1 acts on the original request once the customer sends the missing username (`mt-dev-0005`). Two v1-only code checks: `TicketClaimCheck` (no "refund issued" reply without a matching ticket, D-054) and `DamageClaimCheck` (a reported damage claim must reach the quote, D-055). v0 unchanged.
+- **Scores (code metrics only, one run each):** Exact Money 61/61 on dev (`dev-v1-20261216-084921-part`) and 10/10 multi-turn (`multiturn-v1-20261216-085339`), 0 critical. 31 extra conversations: 28 right, against 27 on the previous `main`. Not judged yet with the final code.
+- **Open issues (older, in `tasks/T-059-missed-refund.md`):** "I want a refund" with no item refunds everything eligible; damage after delivery is treated as arrived damaged; with no username given, the agent looks up one it made up, sometimes a real customer's. `mt-dev-0008` (cap not explained) wasn't worked on.
+- **Waiting on user (⚠️):** go-ahead for the final `heldout` `v1` run.
+- **Next, in order:** code guard for guessed usernames → unnamed items → `heldout` `v1` → **T-055** → **M3**.
+
 ## 2026-12-16 · S8 · Judge calibration done (26/30, κ 0.706); first live multi-turn run on v1
 - **Done:** All 30 calibration labels filled (`CAL-01`..`06` by the user; `CAL-07`..`30` AI-drafted, user-approved) and reported in `evals/calibration/report.md`. First live `make eval-multiturn AGENT=v1 JUDGE=local`: `multiturn-v1-20261215-202251` (10 cases, 60 scores, 0 errors, 358 s, $0).
 - **Calibration:** Answer Correctness judge agrees on 26/30, κ 0.706; 4/6 on the user's own labels, 22/24 on the AI-drafted ones. All 4 disagreements are the judge failing a labelled pass.

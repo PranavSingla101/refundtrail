@@ -1,6 +1,6 @@
 # T-059 · v1 keeps a refund request open while the customer fills in details
 
-**Phase / sitting:** 5 / S8 · **By:** Claude (coordinator) · **Branch:** `task/T-059` · **Status: checks pass, waiting for the user's OK to merge**
+**Phase / sitting:** 5 / S8 · **By:** Claude (coordinator) · **Branch:** `task/T-059` · **Status: merged**
 
 ## Goal
 `mt-dev-0005`: after being asked for a username, v1 asks "would you like to proceed?" instead of acting on the earlier request.

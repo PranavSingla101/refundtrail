@@ -39,5 +39,6 @@ Only the **coordinator** edits this file. Statuses: `draft` → `ready` (card wr
 | T-053 | Streamlit demo (chat, live tool trace, Approve button) | 5 | Antigravity worker (`task/T-053`) | merged | `task/T-053` | S7 · `app/demo_core.py`, `app/streamlit_app.py` (`make demo`), `streamlit==1.68.0`, 8 tests incl. `AppTest` |
 | T-052 | Judge calibration: 30-case labelling sheet & agreement scorer | 5 | Antigravity worker (`task/T-052`) | merged | `task/T-052` | S7 · `evals/calibrate.py`, 30-case blind dev sheet (`CAL-01`..`CAL-30`) ready for user labelling |
 | T-058 | Tell the conversational metrics the store policy | 5 | Claude (coordinator) | merged | `task/T-058` | S8 · D-052, D-053; 12 bad conversations, 17/17 checks caught; Completeness fixed, Knowledge Retention and Role Adherence observe-only |
+| T-059 | v1 finishes open requests and checks its own claims | 5 | Claude (coordinator) | merged | `task/T-059` | S8 · D-054, D-055; dev 61/61, multi-turn 10/10 Exact Money; code checks for false ticket claims and lost damage claims |
 
 Later cards (T-020…T-055) are listed in `PLAN.md`; they get added here when written.
