@@ -17,6 +17,7 @@ from langgraph.types import Checkpointer, Command
 from pydantic import BaseModel, Field
 
 from refundtrail.config import Settings, get_settings
+from refundtrail.damage_claims import DamageClaimCheck
 from refundtrail.prompts import load_prompt
 from refundtrail.ticket_claims import TicketClaimCheck
 from refundtrail.ticket_store import TicketStore
@@ -167,7 +168,9 @@ def build_agent(
     if approval is None:
         approval = version == "v1"
     # v1 only: v0 stays exactly as tagged, with its policy and its promises in the prompt alone.
-    middleware: list[AgentMiddleware] = [TicketClaimCheck()] if version == "v1" else []
+    middleware: list[AgentMiddleware] = []
+    if version == "v1":
+        middleware += [TicketClaimCheck(), DamageClaimCheck()]
     if approval:
         middleware.append(approval_middleware())
     return create_agent(
