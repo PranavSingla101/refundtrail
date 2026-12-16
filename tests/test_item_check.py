@@ -23,6 +23,7 @@ from refundtrail.item_check import QuotedItem, names_item, unrequested
         ("headphones", "my headphone"),
         ("headphones", "my headphnes are bad"),
         ("sketchbook", "the sketch book"),
+        ("paintbrush", "the brush"),
         ("socks", "a sock"),
         ("canvas", "both canvases"),
         ("coffee beans", "the coffee"),
@@ -38,6 +39,8 @@ def test_a_named_item_is_found(item: str, text: str) -> None:
         ("book", "my notebook"),
         ("pen", "my pencil"),
         ("notebook", "my sketchbook"),
+        ("sketchbook", "my book"),
+        ("highlighter", "the light"),
         ("headphones", "my headset"),
         ("stapler", "I want a refund."),
         ("", "anything"),
@@ -185,6 +188,17 @@ def test_a_repeated_ticket_gets_the_fixed_question() -> None:
     cents, asked, reply, _ = _run(script, "I'm user128, I want a refund.")
     assert (cents, asked) == ([], 0)
     assert "I can refund: stapler, highlighter. Which would you like refunded?" in reply
+
+
+def test_quoting_the_same_item_again_ends_in_the_question_not_a_loop() -> None:
+    """The light I bought: the model was sure of the lamp and quoted it until out of steps."""
+    script = [_ai(_quote(1, "stapler")), _ai(_ticket(1)), _ai(_quote(2, "stapler"))]
+    script += [_ai(_ticket(2)), _ai(_quote(3, "stapler")), _ai(_ticket(3)), AIMessage("done")]
+    turns = ("I'm user128. Refund the clipper I bought.", "Yes.")
+    cents, asked, reply, model = _run(script[:4], turns[0])
+    assert (cents, asked, len(model.seen)) == ([], 0, 4)
+    assert reply.endswith("Would you like me to refund the stapler?")
+    assert _run(script, *turns)[:3] == ([1100], 1, "done")
 
 
 def test_a_ticket_in_the_same_message_as_its_quote_is_checked() -> None:

@@ -34,16 +34,19 @@ CORRECTION = (
     "then issue that ticket. Otherwise do not issue a ticket: ask which item they want refunded, "
     "and name the items they can choose from."
 )
-# Sent when the model asks for the same ticket again. True whatever happened before.
+# Sent when the model keeps asking for the same ticket. True whatever happened before.
 WHICH_ITEM = (
     "I haven't issued a refund for this yet, because I need to know which item you mean. "
     "I can refund: {items}. Which would you like refunded?"
 )
+THIS_ITEM = "I haven't issued a refund for this yet. Would you like me to refund the {items}?"
 
 _WORD = re.compile(r"[^\W\d_]+")
 # Long enough that a near match is a typo ("headphnes"), not another item ("pen", "pencil").
 _TYPO_LENGTH = 6
 _TYPO_RATIO = 0.85
+# "brush" for paintbrush. Four letters would let "book" stand for sketchbook.
+_PART_LENGTH = 5
 _EVERYTHING = re.compile(
     r"(?<!\bat )(?<!\bafter )(?<!\bthat's )(?<!\bthat’s )(?<!\bis )"
     r"\b(?:everything|every|all|both|whole|entire|each|rest|remaining)\b",
@@ -77,6 +80,9 @@ def names_item(item: str, text: str) -> bool:
     for name in {"".join(parts), *(p for p in parts if len(p) > 2)} - {""}:
         stem = name.removesuffix("s")
         if written & {name, stem, f"{name}s", f"{name}es", f"{stem}s"}:
+            return True
+        long_words = tuple(w for w in words if len(w) >= _PART_LENGTH)
+        if name.startswith(long_words) or name.endswith(long_words):
             return True
         if len(name) >= _TYPO_LENGTH and any(
             SequenceMatcher(None, name, w).ratio() >= _TYPO_RATIO for w in words
@@ -164,6 +170,30 @@ def _quoted_items(messages: Sequence[BaseMessage], quote_id: Any) -> list[Quoted
     return []
 
 
+def _quoted_again(messages: Sequence[BaseMessage], missing: Sequence[str]) -> bool:
+    """Whether this turn already has two quotes with such an item: the correction didn't help.
+
+    The correction isn't saved in the conversation, so without this the model could quote, be
+    stopped and quote again until it ran out of steps.
+    """
+    quotes = 0
+    for m in reversed(messages):
+        if isinstance(m, HumanMessage):
+            break
+        calls = m.tool_calls if isinstance(m, AIMessage) else ()
+        quotes += sum(
+            any(i.name in missing for i in _items_in_call(c))
+            for c in calls
+            if c["name"] == QUOTE_TOOL_NAME
+        )
+    return quotes > 1
+
+
+def _question(choices: Sequence[str]) -> ModelResponse[Any]:
+    text = THIS_ITEM if len(choices) == 1 else WHICH_ITEM
+    return ModelResponse(result=[AIMessage(text.format(items=", ".join(choices)))])
+
+
 class ItemCheck(AgentMiddleware):
     """Stop a ticket for items the customer never asked for.
 
@@ -177,17 +207,20 @@ class ItemCheck(AgentMiddleware):
         handler: Callable[[ModelRequest[Any]], ModelResponse[Any]],
     ) -> ModelResponse[Any]:
         response = handler(request)
-        missing, _ = self._problem(request, response)
+        missing, choices = self._problem(request, response)
         if not missing:
             return response
         logger.warning("stopped a ticket for items the customer never asked for: %s", missing)
+        if _quoted_again(request.messages, missing):
+            logger.warning("the items were quoted again; sent the fixed question")
+            return _question(choices)
         note = HumanMessage(CORRECTION.format(items=", ".join(missing)))
         response = handler(request.override(messages=[*request.messages, note]))
         missing, choices = self._problem(request, response)
         if not missing:
             return response
         logger.warning("the ticket was asked for again; sent the fixed question")
-        return ModelResponse(result=[AIMessage(WHICH_ITEM.format(items=", ".join(choices)))])
+        return _question(choices)
 
     @staticmethod
     def _problem(
