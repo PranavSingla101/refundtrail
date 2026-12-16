@@ -17,10 +17,6 @@ from typing import Any
 from deepeval.dataset.golden import ConversationalGolden, Persona
 from deepeval.metrics import (
     BaseConversationalMetric,
-    ConversationCompletenessMetric,
-    KnowledgeRetentionMetric,
-    RoleAdherenceMetric,
-    TurnRelevancyMetric,
 )
 from deepeval.models import DeepEvalBaseLLM
 from deepeval.simulator import ConversationSimulator
@@ -46,9 +42,10 @@ from evals.judges import (
     make_judge,
     require_budget,
 )
-from evals.metrics.base import THRESHOLD
+from evals.metrics.conversation import CHATBOT_ROLE, OBSERVE_ONLY, conversational_metrics
 from evals.oracle import decide
 from evals.references import expected_output, tools_called
+from evals.rescore import copy_run
 from evals.run_all import EXIT_CODES, CannotRun, memory_swaps, select, setup_logging
 from evals.runner import (
     MAX_AGENT_CRASHES,
@@ -71,12 +68,6 @@ logger = logging.getLogger("evals.multiturn")
 
 MULTITURN_DEV_PATH = DATASETS_DIR / "multiturn_dev.jsonl"
 MULTITURN_SET_NAME = "multiturn_dev"
-
-CHATBOT_ROLE = (
-    "Customer support refund agent for an online store who verifies customer identity, "
-    "enforces the store refund policy accurately, asks clarifying questions when required, "
-    "and issues refund tickets only on explicit customer requests."
-)
 
 MULTITURN_CODE_METRICS: tuple[str, ...] = (EXACT_MONEY, "Tool Correctness")
 CONVERSATIONAL_METRICS: tuple[str, ...] = (
@@ -360,16 +351,6 @@ def to_conversational_test_case(
     )
 
 
-def conversational_metrics(chain: JudgeChain) -> list[BaseConversationalMetric]:
-    """Build DeepEval's 4 conversational metrics (threshold 0.8, sequential)."""
-    return [
-        ConversationCompletenessMetric(threshold=THRESHOLD, model=chain, async_mode=False),
-        KnowledgeRetentionMetric(threshold=THRESHOLD, model=chain, async_mode=False),
-        RoleAdherenceMetric(threshold=THRESHOLD, model=chain, async_mode=False),
-        TurnRelevancyMetric(threshold=THRESHOLD, model=chain, async_mode=False),
-    ]
-
-
 # --------------------------------------------------------------------------- simulator wrapper
 
 
@@ -553,6 +534,15 @@ def render_multiturn_summary(store: RunStore, cases: Sequence[Case]) -> str:
         "|---|---|---|---|---|---|---|",
         *(_metric_line(m, [r for r in rows if r.metric == m]) for m in active_metrics),
         "",
+        *(
+            []
+            if code_only
+            else [
+                f"{' and '.join(sorted(OBSERVE_ONLY))} are observe-only (D-053):"
+                " they have a mean but never pass or fail.",
+                "",
+            ]
+        ),
         "## Critical and high cases",
         "",
     ]
@@ -574,7 +564,7 @@ def render_multiturn_summary(store: RunStore, cases: Sequence[Case]) -> str:
             "| Metric | " + " | ".join(f"k={k}" for k in ks) + " | Cases |",
             "|---|" + "---|" * (meta.repeats + 1),
         ]
-        for metric in (None, *active_metrics):
+        for metric in (None, *(m for m in active_metrics if m not in OBSERVE_ONLY)):
             counted = len(repeat_results(rows, metric, meta.repeats))
             values = pass_hat_k(rows, metric, meta.repeats)
             cells_str = " | ".join("–" if (v := values.get(k)) is None else f"{v:.0%}" for k in ks)
@@ -775,6 +765,60 @@ def run_multiturn(
     return store, status
 
 
+def rescore_multiturn(
+    run_id: str,
+    chain: JudgeChain,
+    *,
+    settings: Settings | None = None,
+    results_dir: Path = RESULTS_DIR,
+    make_conv_metrics: Callable[[JudgeChain], Sequence[BaseConversationalMetric]] = (
+        conversational_metrics
+    ),
+    digest: provenance.Digest = provenance.model_digest,
+    now: Callable[[], datetime] = utc_now,
+) -> RunStore:
+    """Score a stored multi-turn run again with today's metrics, without running the agent.
+
+    A change in scores then comes from the metrics alone. Local judges only: there's no token cap.
+    """
+    cfg = settings or get_settings()
+    provenance.check_date(cfg)
+    if any(is_cloud(j.name) for j in chain.judges):
+        raise CannotRun("multi-turn re-scoring is for local judges only")
+    if RunStore.load(results_dir, run_id).meta.set_name != MULTITURN_SET_NAME:
+        raise CannotRun(f"{run_id} isn't a {MULTITURN_SET_NAME} run")
+    store = copy_run(cfg, run_id, chain, results_dir=results_dir, digest=digest)
+    started = now()
+    version = store.meta.versions[provenance.AGENT_VERSION]
+    by_id = {c.id: c for c in load_multiturn_cases()}
+    for (case_id, repeat), run in store.runs.items():
+        case = by_id[case_id]
+        code_metrics = build_metrics(None)
+        test_case = build_test_case(case, run, version)
+        for name in MULTITURN_CODE_METRICS:
+            store.save_score(
+                score(code_metrics[name], test_case, None, case_id=case_id, repeat=repeat)
+            )
+        conv_tc = to_conversational_test_case(case, run)
+        for metric in make_conv_metrics(chain):
+            store.save_score(
+                score(metric, conv_tc, chain, case_id=case_id, repeat=repeat)  # type: ignore[arg-type]
+            )
+    finished = now()
+    store.save_meta(
+        store.meta.model_copy(
+            update={
+                "status": "complete",
+                "duration_s": round((finished - started).total_seconds(), 1),
+                "finished_at": finished,
+            }
+        )
+    )
+    ran = {case_id for case_id, _ in store.runs}
+    store.save_summary(render_multiturn_summary(store, [c for c in by_id.values() if c.id in ran]))
+    return store
+
+
 # --------------------------------------------------------------------------- CLI
 
 
@@ -794,6 +838,7 @@ def _args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--case", help="only this case id (wins over --limit)")
     parser.add_argument("--cases", help="comma-separated case ids (wins over --limit)")
     parser.add_argument("--repeat", type=_positive, default=1)
+    parser.add_argument("--rescore", metavar="RUN_ID", help="re-score a stored run; no agent")
     parser.add_argument(
         "--simulate",
         action="store_true",
@@ -834,6 +879,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     setup_logging()
     settings = get_settings()
     try:
+        if args.rescore is not None:
+            if args.no_judge:
+                raise CannotRun("--rescore needs a judge")
+            rescored = rescore_multiturn(
+                args.rescore, make_judge(settings, args.judge), settings=settings
+            )
+            logger.info("complete: %s", rescored.path / "summary.md")
+            return 0
         selection = _selection(args)
         cases = select(load_multiturn_cases(args.dataset), selection)
         chain = None if args.no_judge else make_judge(settings, args.judge)
@@ -847,7 +900,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             simulate=args.simulate,
             max_user_simulations=args.max_turns,
         )
-    except (CannotRun, CloudNotAllowed, provenance.WrongDate, LookupError) as e:
+    except (CannotRun, CloudNotAllowed, provenance.WrongDate, LookupError, FileNotFoundError) as e:
         logger.error("%s", e)
         return 2
     logger.info("%s: %s", status, store.path / "summary.md")

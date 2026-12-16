@@ -51,6 +51,7 @@ Keep full runs for milestones. While iterating on dev:
 Scripted multi-turn conversations (`evals/datasets/multiturn_dev.jsonl`) test cross-turn state (`InMemorySaver` + `Ledger`), missing usernames, ambiguous orders, question-then-request transitions, and damage follow-ups:
 
 - **With conversational judge metrics:** `make eval-multiturn AGENT=v1 JUDGE=local`
-  - Scores `Exact Money`, `Tool Correctness`, and DeepEval's 4 conversational metrics (`Conversation Completeness`, `Knowledge Retention`, `Role Adherence`, `Turn Relevancy`, threshold `0.8`), writing `meta.json`, `scores.json`, `traces.jsonl`, and `summary.md` under `evals/results/multiturn-<agent>-<ts>/`.
+  - Scores `Exact Money`, `Tool Correctness`, and DeepEval's 4 conversational metrics (`Conversation Completeness`, `Knowledge Retention`, `Role Adherence`, `Turn Relevancy`; threshold `0.8`, but `Knowledge Retention` and `Role Adherence` are observe-only, D-053), writing `meta.json`, `scores.json`, `traces.jsonl`, and `summary.md` under `evals/results/multiturn-<agent>-<ts>/`.
 - **Code metrics only:** `make eval-multiturn AGENT=v1 NO_JUDGE=1` (also supports `CASE=` and `CASES=`).
+- **After changing a conversational metric:** `make rescore-multiturn RUN=<run_id> JUDGE=local` (same conversations, no agent), then `make conversation-controls RUN=<run_id> JUDGE=local` (bad conversations it must still fail).
 - **Simulated user (`ConversationSimulator`):** `uv run python -m evals.multiturn --agent v1 --judge local --simulate` (optional `--max-turns N`, default `6`). Requires a judge/simulator model and interleaves agent + simulator calls per turn.

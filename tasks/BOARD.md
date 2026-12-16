@@ -38,5 +38,6 @@ Only the **coordinator** edits this file. Statuses: `draft` → `ready` (card wr
 | T-051 | Multi-turn evals (scripted + DeepEval conversational / simulator) | 5 | Antigravity worker (`task/T-051`) | merged | `task/T-051` | S7 · `evals/multiturn.py`, 10-case `multiturn_dev.jsonl`, 4 DeepEval conversational metrics + `ConversationSimulator` |
 | T-053 | Streamlit demo (chat, live tool trace, Approve button) | 5 | Antigravity worker (`task/T-053`) | merged | `task/T-053` | S7 · `app/demo_core.py`, `app/streamlit_app.py` (`make demo`), `streamlit==1.68.0`, 8 tests incl. `AppTest` |
 | T-052 | Judge calibration: 30-case labelling sheet & agreement scorer | 5 | Antigravity worker (`task/T-052`) | merged | `task/T-052` | S7 · `evals/calibrate.py`, 30-case blind dev sheet (`CAL-01`..`CAL-30`) ready for user labelling |
+| T-058 | Tell the conversational metrics the store policy | 5 | Claude (coordinator) | review | `task/T-058` | S8 · D-052; 12 bad conversations, 17/17 checks caught; Completeness fixed, Knowledge Retention and Role Adherence still unreliable |
 
 Later cards (T-020…T-055) are listed in `PLAN.md`; they get added here when written.

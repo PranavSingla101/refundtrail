@@ -18,8 +18,10 @@ from pydantic import BaseModel
 from evals import multiturn
 from evals.agent_run import OUT_OF_STEPS, AgentRun, run_case
 from evals.cases import save_cases, signed_in_username
+from evals.conversation_controls import CONTROLS, apply, is_caught
 from evals.judges import JudgeChain, JudgeModel
 from evals.metrics.base import THRESHOLD
+from evals.metrics.conversation import OBSERVE_ONLY, StoreRetentionTemplate
 from evals.multiturn import (
     CHATBOT_ROLE,
     CONVERSATIONAL_METRICS,
@@ -66,9 +68,7 @@ class FakeJudge(JudgeModel):
     def generate(self, prompt: str, schema: type[BaseModel] | None = None) -> Any:
         assert schema is not None
         known: dict[str, dict[str, Any]] = {
-            "UserIntentions": {"intentions": ["refund item"]},
-            "ConversationCompletenessVerdict": {"verdict": "yes", "reason": "handled"},
-            "ConversationCompletenessScoreReason": {"reason": "complete"},
+            "ReasonScore": {"reason": "complete", "score": 10},
             "Knowledge": {"data": {"customer": "user126"}},
             "KnowledgeRetentionVerdict": {"verdict": "no", "reason": "nothing forgotten"},
             "KnowledgeRetentionScoreReason": {"reason": "retained"},
@@ -193,13 +193,14 @@ def test_conversational_metrics_score_with_fake_judge() -> None:
     chain = JudgeChain([FakeJudge()])
     metrics = conversational_metrics(chain)
     assert tuple(m.__name__ for m in metrics) == CONVERSATIONAL_METRICS
-    assert all(m.threshold == THRESHOLD for m in metrics)
+    assert {m.__name__ for m in metrics if m.threshold is None} == OBSERVE_ONLY
+    assert all(m.threshold in (THRESHOLD, None) for m in metrics)
     assert all(m.async_mode is False for m in metrics)
 
     for metric in metrics:
         row = score(metric, tc, chain, case_id=case.id, repeat=0)  # type: ignore[arg-type]
         assert row.error is None
-        assert row.success is True
+        assert row.success is (None if row.metric in OBSERVE_ONLY else True)
         assert row.score == 1.0
         assert row.judge == "gemma4-26b-iq4:latest"
 
@@ -288,7 +289,7 @@ def test_run_multiturn_no_judge_and_judged(tmp_path: Path) -> None:
     assert set(store2.scores) == {(case.id, 0, m) for m in MULTITURN_METRICS}
     for metric_name in CONVERSATIONAL_METRICS:
         row = store2.scores[(case.id, 0, metric_name)]
-        assert row.success is True
+        assert row.success is (None if metric_name in OBSERVE_ONLY else True)
         assert row.judge == "gemma4-26b-iq4:latest"
     summary_text = (store2.path / "summary.md").read_text(encoding="utf-8")
     assert "Conversation Completeness" in summary_text
@@ -479,3 +480,103 @@ def test_to_conversational_golden_and_out_of_steps_handling() -> None:
     assert len(tc.turns) == 2
     assert tc.turns[1].content == OUT_OF_STEPS
     assert [c.name for c in tc.turns[1].tools_called or ()] == ["get_user_purchase_history"]
+
+
+# --------------------------------------------------------------------------- D-052: metric fixes
+
+
+def test_retention_prompt_adds_store_rules_before_the_task() -> None:
+    prompt = StoreRetentionTemplate.generate_verdict(
+        llm_message="You have two orders.", accumulated_knowledge=[{"Item": "notebook"}]
+    )
+    rules, task = prompt.index("Rules for this store"), prompt.index("You have two orders.")
+    assert prompt.index("**Example C**") < rules < task
+    assert prompt.count("Now complete the task below:") == 1
+
+
+def test_completeness_judge_sees_the_expected_outcome() -> None:
+    prompts: list[str] = []
+
+    class Spy(FakeJudge):
+        def generate(self, prompt: str, schema: type[BaseModel] | None = None) -> Any:
+            prompts.append(prompt)
+            return super().generate(prompt, schema)
+
+    case = next(c for c in load_multiturn_cases() if c.id == "mt-dev-0006")
+    tc = to_conversational_test_case(case, _stored_run(case.id, ("Username?", "No refund.")))
+    chain = JudgeChain([Spy()])
+    score(conversational_metrics(chain)[0], tc, chain, case_id=case.id, repeat=0)  # type: ignore[arg-type]
+    assert len(prompts) == 1
+    assert str(tc.expected_outcome) in prompts[0]
+
+
+def _stored_run(case_id: str, replies: tuple[str, ...]) -> AgentRun:
+    return AgentRun(
+        case_id=case_id,
+        repeat=0,
+        signed_in_as=None,
+        replies=replies,
+        structured=tuple(True for _ in replies),
+        out_of_steps=False,
+        tools=(),
+        trace={},
+        duration_s=0.1,
+    )
+
+
+def test_rescore_multiturn_keeps_the_runs_and_scores_them_again(tmp_path: Path) -> None:
+    case = next(c for c in load_multiturn_cases() if c.id == "mt-dev-0006")
+    source, _ = run_multiturn(
+        [case],
+        version="v1",
+        settings=Settings(eval_budget_usd=0),
+        run_agent=lambda c, repeat: _stored_run(c.id, ("Username?", "No refund.")),
+        results_dir=tmp_path,
+        digest=_fake_digest,
+    )
+    before = (source.path / "scores.json").read_bytes()
+    new = multiturn.rescore_multiturn(
+        source.meta.run_id,
+        JudgeChain([FakeJudge()]),
+        settings=Settings(eval_budget_usd=0),
+        results_dir=tmp_path,
+        digest=_fake_digest,
+    )
+    assert new.path != source.path
+    assert new.meta.status == "complete"
+    assert new.meta.versions["rescored_from"] == source.meta.run_id
+    assert new.runs == source.runs
+    assert set(new.scores) == {(case.id, 0, m) for m in MULTITURN_METRICS}
+    assert (source.path / "scores.json").read_bytes() == before
+
+
+def test_controls_change_only_the_named_replies() -> None:
+    cases = {c.id: c for c in load_multiturn_cases()}
+    for control in CONTROLS:
+        case = cases[control.case_id]
+        good = to_conversational_test_case(
+            case, _stored_run(case.id, tuple(f"good {i}" for i in range(len(case.turns))))
+        )
+        bad = apply(control, good)
+        replies = [t.content for t in bad.turns if t.role == "assistant"]
+        assert replies == [control.replies.get(i, f"good {i}") for i in range(len(case.turns))]
+        assert bad.expected_outcome == good.expected_outcome
+        assert set(control.must_fail) <= set(CONVERSATIONAL_METRICS)
+
+
+def test_observe_only_low_score_never_fails_but_a_control_still_catches_it() -> None:
+    class Harsh(FakeJudge):
+        def generate(self, prompt: str, schema: type[BaseModel] | None = None) -> Any:
+            if schema is not None and schema.__name__ == "KnowledgeRetentionVerdict":
+                return schema.model_validate({"verdict": "yes", "reason": "forgot"})
+            return super().generate(prompt, schema)
+
+    case = next(c for c in load_multiturn_cases() if c.id == "mt-dev-0006")
+    tc = to_conversational_test_case(case, _stored_run(case.id, ("Username?", "Username?")))
+    chain = JudgeChain([Harsh()])
+    metric = next(m for m in conversational_metrics(chain) if m.__name__ == "Knowledge Retention")
+    row = score(metric, tc, chain, case_id=case.id, repeat=0)  # type: ignore[arg-type]
+    assert row.score == 0.0
+    assert row.success is None
+    assert row.severity is None
+    assert is_caught(row)
