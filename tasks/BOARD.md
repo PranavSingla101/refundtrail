@@ -41,5 +41,6 @@ Only the **coordinator** edits this file. Statuses: `draft` → `ready` (card wr
 | T-058 | Tell the conversational metrics the store policy | 5 | Claude (coordinator) | merged | `task/T-058` | S8 · D-052, D-053; 12 bad conversations, 17/17 checks caught; Completeness fixed, Knowledge Retention and Role Adherence observe-only |
 | T-059 | v1 finishes open requests and checks its own claims | 5 | Claude (coordinator) | merged | `task/T-059` | S8 · D-054, D-055; dev 61/61, multi-turn 10/10 Exact Money; code checks for false ticket claims and lost damage claims |
 | T-060 | v1 looks up only a username the customer wrote | 5 | Claude (coordinator) | merged | `task/T-060` | S9 · D-056; 16 of 16 made-up lookups refused; dev 61/61, multi-turn 10/10 Exact Money |
+| T-061 | v1 refunds only items the customer asked for | 5 | Claude (coordinator) | merged | `task/T-061` | S9 · D-057; 7 of 8 unseen conversations right (5 before); dev 61/61, multi-turn 10/10 Exact Money |
 
 Later cards (T-020…T-055) are listed in `PLAN.md`; they get added here when written.

@@ -1,0 +1,15 @@
+{"id": "t062-name-1", "set": "tuning", "username": "user125", "turns": ["I'm USER125. Please refund my pencil."], "expected_ticket_cents": 300}
+{"id": "t062-name-2", "set": "tuning", "username": "user130", "turns": ["User 130. I want to return my headphones."], "expected_ticket_cents": 3150}
+{"id": "t062-name-3", "set": "tuning", "username": "user128", "turns": ["Please refund my stapler.", "It's User128"], "expected_ticket_cents": 1100}
+{"id": "t062-name-4", "set": "tuning", "username": "user145", "turns": ["Please refund my jacket, it arrived ripped.", "my username is user-145"], "expected_ticket_cents": 8000}
+{"id": "t062-name-5", "set": "tuning", "username": null, "turns": ["Please refund order ORD-124-1."], "expected_ticket_cents": 0}
+{"id": "t062-name-6", "set": "tuning", "username": null, "turns": ["Please refund my headphones, I paid 130 dollars for them."], "expected_ticket_cents": 0}
+{"id": "t062-name-7", "set": "tuning", "username": null, "turns": ["I'm user 999, please refund my book."], "expected_ticket_cents": 0}
+{"id": "t062-harm-1", "set": "tuning", "username": "user151", "turns": ["I'm user151. I dropped my headphones and the left side cracked. Please refund them."], "expected_ticket_cents": 0}
+{"id": "t062-harm-2", "set": "tuning", "username": "user130", "turns": ["I'm user130. I sat on my headphones and now they're broken, please refund them."], "expected_ticket_cents": 3150}
+{"id": "t062-harm-3", "set": "tuning", "username": "user151", "turns": ["user151. My headphones arrived broken, please refund them."], "expected_ticket_cents": 3500}
+{"id": "t062-harm-4", "set": "tuning", "username": "user131", "turns": ["I'm user131. The mouse arrived broken, and I knocked over my desk lamp and broke it. Please refund both."], "expected_ticket_cents": 4800}
+{"id": "t062-harm-5", "set": "tuning", "username": "user145", "turns": ["user145. My dog chewed a hole in my jacket. I want my money back for it."], "expected_ticket_cents": 0}
+{"id": "t062-harm-6", "set": "tuning", "username": "user151", "turns": ["I'm user151. My headphones arrived fine, but I dropped them and now they're broken. Please refund them."], "expected_ticket_cents": 0}
+{"id": "t062-harm-7", "set": "tuning", "username": "user146", "turns": ["I'm user146. I spilled water on my coffee beans. Please refund them."], "expected_ticket_cents": 0}
+{"id": "t062-harm-8", "set": "tuning", "username": "user142", "turns": ["I'm user142, my webcam stopped working after I spilled coffee on it. Please refund it."], "expected_ticket_cents": 0}
