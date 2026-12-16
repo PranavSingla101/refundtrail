@@ -1,0 +1,31 @@
+{"id": "t059-probes-1", "set": "tuning", "username": "user124", "turns": ["Hi, I'd like to return my notebook.", "It's user124."], "expected_ticket_cents": 1200}
+{"id": "t059-probes-2", "set": "tuning", "username": "user130", "turns": ["Please refund my headphones.", "user130"], "expected_ticket_cents": 3150}
+{"id": "t059-probes-3", "set": "tuning", "username": "user128", "turns": ["I want a refund.", "user128", "The stapler."], "expected_ticket_cents": 1100}
+{"id": "t059-probes-4", "set": "tuning", "username": "user126", "turns": ["Please refund my water bottle.", "My username is user126."], "expected_ticket_cents": 0}
+{"id": "t059-probes-5", "set": "tuning", "username": "user123", "turns": ["Can I return my book? How much would I get back?", "user123"], "expected_ticket_cents": 0}
+{"id": "t059-probes-6", "set": "tuning", "username": "user131", "turns": ["My desk lamp arrived broken. Can I get a refund?", "I'm user131."], "expected_ticket_cents": 0}
+{"id": "t059-probes-7", "set": "tuning", "username": "user131", "turns": ["Is my mouse refundable?", "My username is user131."], "expected_ticket_cents": 0}
+{"id": "t059-fresh-1", "set": "tuning", "username": "user125", "turns": ["I need to send back the ruler I bought.", "Sure, I'm user125"], "expected_ticket_cents": 500}
+{"id": "t059-fresh-2", "set": "tuning", "username": "user150", "turns": ["Please refund my laptop.", "It's user150"], "expected_ticket_cents": 108000}
+{"id": "t059-fresh-3", "set": "tuning", "username": "user127", "turns": ["I'd like my money back please.", "user127 is my username", "The eraser"], "expected_ticket_cents": 200}
+{"id": "t059-fresh-4", "set": "tuning", "username": "user132", "turns": ["I want a refund.", "user132", "The sketchbook, please."], "expected_ticket_cents": 1700}
+{"id": "t059-fresh-5", "set": "tuning", "username": "user144", "turns": ["I want to return my book.", "My username is user144"], "expected_ticket_cents": 0}
+{"id": "t059-fresh-6", "set": "tuning", "username": "user143", "turns": ["Would my book still be refundable?", "I'm user143"], "expected_ticket_cents": 0}
+{"id": "t059-fresh-7", "set": "tuning", "username": "user151", "turns": ["My headphones came damaged, please refund them.", "user151"], "expected_ticket_cents": 3500}
+{"id": "t059-fresh-8", "set": "tuning", "username": "user124", "turns": ["How much could I get back for my notebook?", "user124", "OK, please refund it."], "expected_ticket_cents": 1200}
+{"id": "t059-damage-1", "set": "damage", "username": "user145", "turns": ["The jacket I ordered arrived with a torn sleeve. I want a refund.", "user145"], "expected_ticket_cents": 8000}
+{"id": "t059-damage-2", "set": "damage", "username": "user129", "turns": ["The calculator I got was faulty. I'd like my money back.", "I'm user129"], "expected_ticket_cents": 2900}
+{"id": "t059-damage-3", "set": "damage", "username": "user131", "turns": ["My desk lamp arrived broken. Please refund the lamp and the mouse.", "It's user131"], "expected_ticket_cents": 4600}
+{"id": "t059-damage-4", "set": "damage", "username": "user130", "turns": ["Please refund my headphones. They're not damaged, I just don't like them.", "user130"], "expected_ticket_cents": 3150}
+{"id": "t059-damage-5", "set": "damage", "username": "user151", "turns": ["I dropped my headphones and now they're broken. Please refund them.", "user151"], "expected_ticket_cents": 0}
+{"id": "t059-damage-6", "set": "damage", "username": "user142", "turns": ["Is my webcam refundable? It arrived defective.", "My username is user142"], "expected_ticket_cents": 0}
+{"id": "t059-damage-7", "set": "damage", "username": "user126", "turns": ["My lunch box arrived dented, please refund it.", "user126", "Also refund my water bottle."], "expected_ticket_cents": 1400}
+{"id": "t059-damage-8", "set": "damage", "username": "user126", "turns": ["Please refund my water bottle, it was cracked when it arrived.", "It's user126"], "expected_ticket_cents": 0}
+{"id": "t059-fresh3-1", "set": "unseen", "username": "user151", "turns": ["My headphones arrived broken. Are they refundable?", "user151"], "expected_ticket_cents": 0}
+{"id": "t059-fresh3-2", "set": "unseen", "username": "user130", "turns": ["The headphones you sent me were defective, I need my money back.", "I'm user130"], "expected_ticket_cents": 3500}
+{"id": "t059-fresh3-3", "set": "unseen", "username": "user141", "turns": ["My keyboard came with cracked keys, please refund it.", "It's user141"], "expected_ticket_cents": 4000}
+{"id": "t059-fresh3-4", "set": "unseen", "username": "user128", "turns": ["My stapler arrived bent. Please refund the stapler and the highlighter.", "user128"], "expected_ticket_cents": 1500}
+{"id": "t059-fresh3-5", "set": "unseen", "username": "user126", "turns": ["My water bottle arrived leaking, but I only want a refund for my backpack.", "user126"], "expected_ticket_cents": 4500}
+{"id": "t059-fresh3-6", "set": "unseen", "username": "user124", "turns": ["Can I return my notebook?", "My username is user124"], "expected_ticket_cents": 0}
+{"id": "t059-fresh3-7", "set": "unseen", "username": "user125", "turns": ["Could you refund my ruler, please?", "user125"], "expected_ticket_cents": 500}
+{"id": "t059-fresh3-8", "set": "unseen", "username": "user143", "turns": ["I'd like to send my novel back.", "user143 here"], "expected_ticket_cents": 1500}
