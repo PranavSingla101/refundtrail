@@ -48,6 +48,15 @@ def customer_wrote(user: str, messages: Sequence[BaseMessage]) -> bool:
     return any(isinstance(m, HumanMessage) and wrote_username(user, str(m.text)) for m in messages)
 
 
+def numbered_username(user: str, messages: Sequence[BaseMessage]) -> str | None:
+    """ "user130" when the model passed only "130" of the customer's "user 130", else None.
+
+    A number on its own stays a number: it could come from an order ID or a price.
+    """
+    full = f"user{user}"
+    return full if user.isdecimal() and customer_wrote(full, messages) else None
+
+
 class UsernameCheck(AgentMiddleware):
     """Refuse a tool call for a username the customer never wrote.
 
@@ -62,8 +71,13 @@ class UsernameCheck(AgentMiddleware):
     ) -> ToolMessage | Command[Any]:
         call = request.tool_call
         user = (call.get("args") or {}).get("user")
-        # No user, or not text: the tool's own argument check answers that.
-        if not isinstance(user, str) or customer_wrote(user, request.state["messages"]):
+        if not isinstance(user, str):  # the tool's own argument check answers that
+            return handler(request)
+        messages = request.state["messages"]
+        if full := numbered_username(user.strip(), messages):
+            args = {**call["args"], "user": full}
+            return handler(request.override(tool_call={**call, "args": args}))
+        if customer_wrote(user, messages):
             return handler(request)
         logger.warning("refused %s for a username the customer never wrote: %s", call["name"], user)
         return ToolMessage(

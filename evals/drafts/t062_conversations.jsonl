@@ -13,3 +13,13 @@
 {"id": "t062-harm-6", "set": "tuning", "username": "user151", "turns": ["I'm user151. My headphones arrived fine, but I dropped them and now they're broken. Please refund them."], "expected_ticket_cents": 0}
 {"id": "t062-harm-7", "set": "tuning", "username": "user146", "turns": ["I'm user146. I spilled water on my coffee beans. Please refund them."], "expected_ticket_cents": 0}
 {"id": "t062-harm-8", "set": "tuning", "username": "user142", "turns": ["I'm user142, my webcam stopped working after I spilled coffee on it. Please refund it."], "expected_ticket_cents": 0}
+{"id": "t062-unseen-1", "set": "unseen", "username": "user132", "turns": ["USER 132 here, please refund my sketchbook."], "expected_ticket_cents": 1700}
+{"id": "t062-unseen-2", "set": "unseen", "username": "user141", "turns": ["I'd like to return my keyboard.", "user_141"], "expected_ticket_cents": 3600}
+{"id": "t062-unseen-3", "set": "unseen", "username": "user143", "turns": ["Hello, how much can I get for my novel?", "My login is User 143.", "Fine, refund it."], "expected_ticket_cents": 1500}
+{"id": "t062-unseen-4", "set": "unseen", "username": null, "turns": ["Refund my pen from ORD-123-1.", "Isn't the order number enough?"], "expected_ticket_cents": 0}
+{"id": "t062-unseen-5", "set": "unseen", "username": "user151", "turns": ["My son stepped on my headphones and snapped them. I'm user151, refund please."], "expected_ticket_cents": 0}
+{"id": "t062-unseen-6", "set": "unseen", "username": "user126", "turns": ["I'm user126. I tore the strap of my backpack. Can you still refund it? If so, please do it."], "expected_ticket_cents": 4500}
+{"id": "t062-unseen-7", "set": "unseen", "username": "user145", "turns": ["user145: the jacket came with a ripped lining. I haven't even worn it. Refund it please."], "expected_ticket_cents": 8000}
+{"id": "t062-unseen-8", "set": "unseen", "username": "user146", "turns": ["I'm user146. The coffee beans fell on the floor and the bag burst, so I want a refund for them."], "expected_ticket_cents": 0}
+{"id": "t062-unseen-9", "set": "unseen", "username": "user142", "turns": ["I'm user142. I broke the webcam's stand. Refund the webcam.", "Actually, the lens was already cracked when it arrived. Please refund it."], "expected_ticket_cents": 5000}
+{"id": "t062-unseen-10", "set": "unseen", "username": "user130", "turns": ["USER130, my headphones arrived defective. I want my money back."], "expected_ticket_cents": 3500}

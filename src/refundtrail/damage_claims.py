@@ -1,10 +1,15 @@
-"""v1's quote check: a damage claim the customer made must not be lost on the way (T-059).
+"""v1's quote check: a quote carries the damage claim the customer made, and no other.
 
-Damage reported in one message and the username given in the next: the model quoted the item
-without `claims_damage`, so the customer was refused money they were owed. When a quote leaves
-out a claim, this sends it back to the model once. The model still decides which item the claim
-belongs to and fills in the quote; code only points at the customer's own sentence. Damage that
-isn't said to have *arrived* that way (policy rule 9) is left to the model.
+**A lost claim (T-059).** Damage reported in one message and the username given in the next: the
+model quoted the item without `claims_damage`, so the customer was refused money they were owed.
+When a quote leaves out a claim, this sends it back to the model once. The model still decides
+which item the claim belongs to and fills in the quote; code only points at the customer's own
+sentence.
+
+**A claim nobody made (T-062).** "I dropped my headphones and now they're broken" got the damage
+exception, which is for items that *arrived* damaged (policy rule 9). When the customer says they
+caused the damage and reports none on arrival, the claim is taken off the quote. Damage with no
+cause given ("my headphones are broken") is left to the model.
 """
 
 from __future__ import annotations
@@ -43,6 +48,21 @@ _ARRIVED = re.compile(
     r"\b(?:arriv(?:ed|es|al)|came|received|deliver(?:ed|y)|opened|sent\s+me|got\s+(?:it|them|here))\b",
     re.IGNORECASE,
 )
+# "I dropped it", "my dog chewed it": damage done at the customer's end. "I ripped open the box"
+# and "I dropped by your shop" are not.
+_HOUSEHOLD = (
+    r"dog|puppy|cat|kitten|pet|kids?|child|children|toddler|baby|son|daughter|brother|sister"
+    r"|husband|wife|partner|boyfriend|girlfriend|roommate|flatmate|friend|mum|mom|dad"
+)
+_CAUSED = re.compile(
+    rf"\b(?:I|we|my\s+(?:{_HOUSEHOLD}))(?:['’](?:ve|d))?"
+    r"\s+(?:(?:\w+ly|just|also|then|have|had|has|must|kind\s+of|sort\s+of)\s+)*"
+    r"(?:dropped|broke|broken|spill(?:ed|t)|sat\s+on|stepped\s+on|trod\s+on|ran\s+over|knocked"
+    r"|chewed|bit|tore|torn|ripped|cracked|smashed|shattered|scratched|damaged|bent|dented"
+    r"|crushed|ruined|burn(?:ed|t))\b(?!\s+(?:by|off|open|(?:it|the\s+\w+)\s+open)\b)",
+    re.IGNORECASE,
+)
+_CLAUSE_END = re.compile(r"[,;]\s*|\s+(?:but|and|then|so)\s+", re.IGNORECASE)
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n+")
 _NOT = re.compile(
     r"(?:\b(?:no|not|never|without|nothing)|n['’]t)(?:\s+(?:at\s+all|any|even|is|was|been))*\s*$",
@@ -50,15 +70,31 @@ _NOT = re.compile(
 )
 
 
+def _reports_damage(text: str) -> bool:
+    for match in _REPORT.finditer(text):
+        if _NOT.search(text[: match.start()]):  # "not damaged"
+            continue
+        if _DEFECT_ONLY.fullmatch(match.group()) or _ARRIVED.search(text):
+            return True
+    return False
+
+
 def damage_report(text: str) -> str | None:
     """The first sentence saying an item arrived damaged or defective, or None."""
     for sentence in _SENTENCE_END.split(text):
-        for match in _REPORT.finditer(sentence):
-            if _NOT.search(sentence[: match.start()]):  # "not damaged"
-                continue
-            if _DEFECT_ONLY.fullmatch(match.group()) or _ARRIVED.search(sentence):
-                return sentence.strip()
+        # "It arrived fine, but I dropped it and now it's broken": with the customer's own
+        # accident in the sentence, one clause must hold both the arrival and the damage.
+        caused = _CAUSED.search(sentence)
+        clauses = _CLAUSE_END.split(sentence) if caused else [sentence]
+        if any(_reports_damage(c) and not _CAUSED.search(c) for c in clauses):
+            return sentence.strip()
     return None
+
+
+def only_caused_by_customer(messages: Sequence[BaseMessage]) -> bool:
+    """Whether the customer told of damage they did themselves, and of none on arrival."""
+    said = [str(m.text) for m in messages if isinstance(m, HumanMessage)]
+    return any(_CAUSED.search(t) for t in said) and not any(damage_report(t) for t in said)
 
 
 def _quotes(message: BaseMessage) -> list[Mapping[str, Any]]:
@@ -85,8 +121,30 @@ def open_damage_report(messages: Sequence[BaseMessage]) -> str | None:
     return said
 
 
+def _without_claim(call: Mapping[str, Any]) -> dict[str, Any]:
+    if call["name"] != QUOTE_TOOL_NAME or not _claims_damage(call):
+        return dict(call)
+    items = [
+        {**i, "claims_damage": False} if isinstance(i, Mapping) else i
+        for i in call["args"]["items"]
+    ]
+    return {**call, "args": {**call["args"], "items": items}}
+
+
+def _drop_claims(response: ModelResponse[Any]) -> ModelResponse[Any]:
+    """The same response with every quote's damage claim taken off."""
+    result = [
+        m.model_copy(update={"tool_calls": [_without_claim(c) for c in m.tool_calls]})
+        if isinstance(m, AIMessage)
+        else m
+        for m in response.result
+    ]
+    return ModelResponse(result=result, structured_response=response.structured_response)
+
+
 class DamageClaimCheck(AgentMiddleware):
-    """Send a quote back once when it leaves out the damage the customer reported.
+    """Send a quote back once when it leaves out the damage the customer reported, and take off
+    a claim for damage the customer says they did themselves.
 
     It wraps the model call, so the incomplete quote never runs or enters the conversation.
     """
@@ -98,6 +156,9 @@ class DamageClaimCheck(AgentMiddleware):
     ) -> ModelResponse[Any]:
         response = handler(request)
         quotes = [c for m in response.result for c in _quotes(m)]
+        if any(_claims_damage(c) for c in quotes) and only_caused_by_customer(request.messages):
+            logger.warning("took a damage claim off a quote: the customer caused the damage")
+            return _drop_claims(response)
         if not quotes or any(_claims_damage(c) for c in quotes):
             return response
         said = open_damage_report(request.messages)
