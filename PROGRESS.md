@@ -14,12 +14,13 @@ Entry format:
 
 ---
 
-## 2026-12-17 · S9 · T-060 merged: v1 no longer looks up made-up usernames
-- **Done:** `UsernameCheck` (D-056): a v1 tool call runs only for a username the customer wrote. 16 of 16 made-up lookups refused over 41 conversations; the customer is asked for a username instead of being told one they never gave isn't valid.
-- **Scores (code metrics only, one run each):** Exact Money 61/61 on dev (`dev-v1-20261216-205958-part`) and 10/10 multi-turn (`multiturn-v1-20261216-210429`), 0 critical: same as before. Extra conversations also unchanged: 28/31 (T-059) and 8/10 (new, `evals/drafts/t060_conversations.jsonl`). Not judged yet with the final code.
-- **Open issues:** "I want a refund" with no item refunds everything eligible; damage after delivery is treated as arrived damaged; `USER125` and "user 130" are turned away as invalid (exact matching, D-042e). `mt-dev-0008` (cap not explained) not worked on.
-- **Waiting on user (⚠️):** push; go-ahead for the final `heldout` `v1` run.
-- **Next, in order:** unnamed items → `heldout` `v1` → **T-055** → **M3**.
+## 2026-12-17 · S9 · T-060, T-061, T-062 merged: v1's known money bugs fixed in code
+- **Done (v1 only, v0 unchanged):** a tool runs only for a username the customer wrote (T-060, D-056); a ticket covers only items they asked for, otherwise v1 asks which (T-061, D-057); `USER125` and "user 130" reach the right account, and damage the customer caused no longer gets the arrived-damaged exception (T-062, D-058).
+- **Scores (code metrics only, one run each, final code):** Exact Money 61/61 on dev (`dev-v1-20261216-222759-part`) and 10/10 multi-turn (`multiturn-v1-20261216-223228`), 0 critical, as before. Extra conversations: 92 of 94 right. On the sets not tuned on: T-061 5 → 7 of 8, T-062 4 → 9 of 10. Expected amounts in the extra conversations are hand-written, not from the oracle.
+- **Not judged yet with the final code**, and v1 has never run on held-out. The stored attack v1 run (2% critical) is older than T-059 to T-062.
+- **Open issues (small):** damage with no named cause ("it fell on the floor") can still be paid, on hold for human review; "the other item too" costs one extra message; `mt-dev-0008` (cap not explained).
+- **Waiting on user (⚠️):** push; go-ahead for the final judged runs (held-out, dev, attack).
+- **Next, in order:** final judged runs → **T-055** (README, eval card, `R10`) → **M3**.
 
 ## 2026-12-16 · S8 · T-059 merged: v1 finishes open requests and checks its own claims in code
 - **Done:** v1 acts on the original request once the customer sends the missing username (`mt-dev-0005`). Two v1-only code checks: `TicketClaimCheck` (no "refund issued" reply without a matching ticket, D-054) and `DamageClaimCheck` (a reported damage claim must reach the quote, D-055). v0 unchanged.
