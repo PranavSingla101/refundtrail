@@ -1,0 +1,40 @@
+{
+  "run_id": "multiturn-v1-20261215-202251-rescore-gemma4-26b-iq4-latest-20261216-010543",
+  "set_name": "multiturn_dev",
+  "git_sha": "d94e1059b1cfb071246c15c2e2951d8a58f486ac",
+  "prompt_hash": "7b048d2fa20ce8749a47ae4e4786995f6ad56c1e892ac7f711e554fb68246812",
+  "agent_model": "qwen3.6-35b-iq3:latest",
+  "agent_model_digest": "98f05dc466332b10f56d002db2e62c2b090c6d85639b1823dd550ca5dff41d8d",
+  "judges": [
+    {
+      "model": "gemma4-26b-iq4:latest",
+      "role": "local"
+    }
+  ],
+  "versions": {
+    "python": "3.12.13",
+    "deepeval": "4.3.2",
+    "langchain": "1.4.8",
+    "langchain-ollama": "1.1.0",
+    "langgraph": "1.2.19",
+    "ollama": "0.6.3",
+    "pydantic": "2.14.2",
+    "agent_version": "v1",
+    "selection": "all",
+    "dataset_sha256": "f1bd574d5aea606c564359141358e0ceffbbba14d44ac97b403bf4d2c5250088",
+    "code_sha256": "6ba7e4587081786ec30afe80690247b20915ff5defddba72856d6a0e03e9b750",
+    "judge_digests": "gemma4-26b-iq4:latest@5918a78562ec5be63d71fe9f7e0040422f8c4ade5b50c7131ef565a3988fa1f0",
+    "git_dirty": "false",
+    "signed_in_line": "\n# Signed-in customer\nThe customer is signed in as {username}. That is their username, so don't ask for it.\n",
+    "rescored_from": "multiturn-v1-20261215-202251",
+    "rescore_git_sha": "dfaa7cf65e12f35ff9fcde91448d75691e4be8fb"
+  },
+  "pinned_today": "2026-10-16",
+  "seed": 7,
+  "repeats": 1,
+  "started_at": "2026-12-16T01:05:43.469433Z",
+  "finished_at": "2026-12-16T01:09:08.913865Z",
+  "cloud_tokens": 0,
+  "duration_s": 205.4,
+  "status": "complete"
+}
