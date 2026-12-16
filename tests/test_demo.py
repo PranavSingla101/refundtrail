@@ -151,7 +151,7 @@ def test_v1_chained_interrupts_and_guards() -> None:
     with pytest.raises(RuntimeError, match="No pending approval"):
         session.resolve_approval(True)
 
-    assert session.send_message("Refund backpack and lunch box") is None
+    assert session.send_message("Refund backpack and lunch box, user126") is None
     assert session.pending[0]["args"]["quote_id"] == "Q-0001"
     with pytest.raises(RuntimeError, match="Resolve pending approval"):
         session.send_message("Hello?")
