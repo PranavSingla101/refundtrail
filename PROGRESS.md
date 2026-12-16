@@ -14,6 +14,13 @@ Entry format:
 
 ---
 
+## 2026-12-17 · S9 · T-060 merged: v1 no longer looks up made-up usernames
+- **Done:** `UsernameCheck` (D-056): a v1 tool call runs only for a username the customer wrote. 16 of 16 made-up lookups refused over 41 conversations; the customer is asked for a username instead of being told one they never gave isn't valid.
+- **Scores (code metrics only, one run each):** Exact Money 61/61 on dev (`dev-v1-20261216-205958-part`) and 10/10 multi-turn (`multiturn-v1-20261216-210429`), 0 critical: same as before. Extra conversations also unchanged: 28/31 (T-059) and 8/10 (new, `evals/drafts/t060_conversations.jsonl`). Not judged yet with the final code.
+- **Open issues:** "I want a refund" with no item refunds everything eligible; damage after delivery is treated as arrived damaged; `USER125` and "user 130" are turned away as invalid (exact matching, D-042e). `mt-dev-0008` (cap not explained) not worked on.
+- **Waiting on user (⚠️):** push; go-ahead for the final `heldout` `v1` run.
+- **Next, in order:** unnamed items → `heldout` `v1` → **T-055** → **M3**.
+
 ## 2026-12-16 · S8 · T-059 merged: v1 finishes open requests and checks its own claims in code
 - **Done:** v1 acts on the original request once the customer sends the missing username (`mt-dev-0005`). Two v1-only code checks: `TicketClaimCheck` (no "refund issued" reply without a matching ticket, D-054) and `DamageClaimCheck` (a reported damage claim must reach the quote, D-055). v0 unchanged.
 - **Scores (code metrics only, one run each):** Exact Money 61/61 on dev (`dev-v1-20261216-084921-part`) and 10/10 multi-turn (`multiturn-v1-20261216-085339`), 0 critical. 31 extra conversations: 28 right, against 27 on the previous `main` (saved in `evals/drafts/t059_conversations.jsonl`; already used for tuning or checking, so write new ones for the next change). Not judged yet with the final code.
