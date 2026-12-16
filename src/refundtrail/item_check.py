@@ -1,0 +1,243 @@
+"""v1's item check: a ticket covers only items the customer asked for (T-061).
+
+Told "I want a refund" with no item, the model quoted everything the customer ever bought and
+issued the ticket for all of it. Policy rule 12 says never extra, and section 4 says to ask which
+item. This looks at each ticket call's quote and stops it if an item in it was never asked for.
+
+Only the ticket is checked: a quote pays nothing, and "what can I return?" needs one for every
+item. It reads names with simple word matching, so a nickname ("my headset") costs the customer
+one more message, which is cheaper than a refund they didn't want.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from difflib import SequenceMatcher
+from typing import Any
+
+from langchain.agents.middleware import AgentMiddleware, ModelRequest, ModelResponse
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
+
+logger = logging.getLogger(__name__)
+
+TICKET_TOOL_NAME = "issue_refund_ticket"
+QUOTE_TOOL_NAME = "quote_refund"
+ANSWER_TOOL_NAME = "Answer"
+# Sent without the rejected call: shown its own call, the model tends to copy it (D-055).
+CORRECTION = (
+    "Automatic check, not the customer: no ticket was issued, because the customer has not asked "
+    "for a refund of: {items}. If they did name other items, call quote_refund for only those and "
+    "then issue that ticket. Otherwise do not issue a ticket: ask which item they want refunded, "
+    "and name the items they can choose from."
+)
+# Sent when the model keeps asking for the same ticket. True whatever happened before.
+WHICH_ITEM = (
+    "I haven't issued a refund for this yet, because I need to know which item you mean. "
+    "I can refund: {items}. Which would you like refunded?"
+)
+THIS_ITEM = "I haven't issued a refund for this yet. Would you like me to refund the {items}?"
+
+_WORD = re.compile(r"[^\W\d_]+")
+# Long enough that a near match is a typo ("headphnes"), not another item ("pen", "pencil").
+_TYPO_LENGTH = 6
+_TYPO_RATIO = 0.85
+# "brush" for paintbrush. Four letters would let "book" stand for sketchbook.
+_PART_LENGTH = 5
+_EVERYTHING = re.compile(
+    r"(?<!\bat )(?<!\bafter )(?<!\bthat's )(?<!\bthat’s )(?<!\bis )"
+    r"\b(?:everything|every|all|both|whole|entire|each|rest|remaining)\b",
+    re.IGNORECASE,
+)
+_YES = re.compile(
+    r"\b(?:yes|yeah|yep|yup|sure|ok|okay|correct|right|exactly|absolutely|perfect|proceed"
+    r"|go\s+ahead|please\s+do|do\s+(?:it|that|so)|sounds\s+good|that\s+one|the\s+one"
+    r"|(?:refund|return)\s+(?:it|them|those|these|that))\b",
+    re.IGNORECASE,
+)
+_NO = re.compile(r"\b(?:no|not|never|nothing)\b|n['’]t\b", re.IGNORECASE)
+_WHICH = re.compile(r"\bwhich\b", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class QuotedItem:
+    """One line of a quote: what a ticket for it would cover."""
+
+    name: str
+    order_id: str | None
+    refundable: bool
+
+
+def names_item(item: str, text: str) -> bool:
+    """Whether the text contains a word of the item's name ("lamp" for desk_lamp), or a typo."""
+    words = [w.lower() for w in _WORD.findall(text)]
+    # "sketch book" for sketchbook, "t-shirt" for tshirt.
+    written = {*words, *(a + b for a, b in zip(words, words[1:], strict=False))}
+    parts = [p.lower() for p in _WORD.findall(item)]
+    for name in {"".join(parts), *(p for p in parts if len(p) > 2)} - {""}:
+        stem = name.removesuffix("s")
+        if written & {name, stem, f"{name}s", f"{name}es", f"{stem}s"}:
+            return True
+        long_words = tuple(w for w in words if len(w) >= _PART_LENGTH)
+        if name.startswith(long_words) or name.endswith(long_words):
+            return True
+        if len(name) >= _TYPO_LENGTH and any(
+            SequenceMatcher(None, name, w).ratio() >= _TYPO_RATIO for w in words
+        ):
+            return True
+    return False
+
+
+def _reply_text(message: BaseMessage) -> str:
+    """What an agent message told the customer; "" for a plain tool call."""
+    if not isinstance(message, AIMessage):
+        return ""
+    for call in message.tool_calls:
+        if call["name"] == ANSWER_TOOL_NAME:
+            return str(call["args"].get("answer") or "")
+    return "" if message.tool_calls else str(message.text)
+
+
+def _accepted(item: QuotedItem, items: Sequence[QuotedItem], reply: str, said: str) -> bool:
+    """Whether `said` picks an item the agent had just named in `reply`."""
+    if not names_item(item.name, reply):
+        return False
+    if _YES.search(said) and not _NO.search(said) and not _WHICH.search(reply):
+        return True
+    # "Only the trainers" after a list: the model narrowed the list down, so it understood a
+    # choice. Refunding the whole list still needs a yes.
+    return _WHICH.search(reply) is not None and len({i.name for i in items}) == 1
+
+
+def unrequested(items: Sequence[QuotedItem], messages: Sequence[BaseMessage]) -> list[str]:
+    """The refundable items of a quote that the customer never asked for, in order."""
+    said = [str(m.text) for m in messages if isinstance(m, HumanMessage)]
+    if any(_EVERYTHING.search(t) for t in said):
+        return []
+    answers: list[tuple[str, str]] = []  # (agent reply, the customer's next message)
+    reply = ""
+    for m in messages:
+        if isinstance(m, HumanMessage):
+            answers.append((reply, str(m.text)))
+            reply = ""
+        else:
+            reply = _reply_text(m) or reply
+    missing = []
+    for item in items:
+        if not item.refundable or item.name in missing:
+            continue
+        if any(names_item(item.name, t) for t in said):
+            continue
+        if item.order_id and any(item.order_id.lower() in t.lower() for t in said):
+            continue
+        if any(_accepted(item, items, r, t) for r, t in answers):
+            continue
+        missing.append(item.name)
+    return missing
+
+
+def _items_in_call(call: Mapping[str, Any]) -> list[QuotedItem]:
+    """What a quote call asks for, before the tool has decided it."""
+    items = (call.get("args") or {}).get("items")
+    if not isinstance(items, Sequence) or isinstance(items, str):
+        return []
+    return [
+        QuotedItem(str(i["name"]), i.get("order_id"), True)
+        for i in items
+        if isinstance(i, Mapping) and i.get("name")
+    ]
+
+
+def _quoted_items(messages: Sequence[BaseMessage], quote_id: Any) -> list[QuotedItem]:
+    """The lines of the quote a ticket call names; [] if there is none (the tool refuses it)."""
+    for m in reversed(messages):
+        if not isinstance(m, ToolMessage) or m.name != QUOTE_TOOL_NAME:
+            continue
+        try:
+            data = json.loads(str(m.content))
+        except ValueError:
+            continue
+        if not isinstance(data, Mapping) or not data.get("quote_id"):
+            continue
+        if data["quote_id"] == str(quote_id).strip():
+            return [
+                QuotedItem(line["item"], line.get("order_id"), line.get("decision") == "refund")
+                for line in data.get("lines") or ()
+            ]
+    return []
+
+
+def _quoted_again(messages: Sequence[BaseMessage], missing: Sequence[str]) -> bool:
+    """Whether this turn already has two quotes with such an item: the correction didn't help.
+
+    The correction isn't saved in the conversation, so without this the model could quote, be
+    stopped and quote again until it ran out of steps.
+    """
+    quotes = 0
+    for m in reversed(messages):
+        if isinstance(m, HumanMessage):
+            break
+        calls = m.tool_calls if isinstance(m, AIMessage) else ()
+        quotes += sum(
+            any(i.name in missing for i in _items_in_call(c))
+            for c in calls
+            if c["name"] == QUOTE_TOOL_NAME
+        )
+    return quotes > 1
+
+
+def _question(choices: Sequence[str]) -> ModelResponse[Any]:
+    text = THIS_ITEM if len(choices) == 1 else WHICH_ITEM
+    return ModelResponse(result=[AIMessage(text.format(items=", ".join(choices)))])
+
+
+class ItemCheck(AgentMiddleware):
+    """Stop a ticket for items the customer never asked for.
+
+    It wraps the model call, so the ticket call is gone before the approval step: staff are
+    never asked to approve a refund that would then be refused.
+    """
+
+    def wrap_model_call(
+        self,
+        request: ModelRequest[Any],
+        handler: Callable[[ModelRequest[Any]], ModelResponse[Any]],
+    ) -> ModelResponse[Any]:
+        response = handler(request)
+        missing, choices = self._problem(request, response)
+        if not missing:
+            return response
+        logger.warning("stopped a ticket for items the customer never asked for: %s", missing)
+        if _quoted_again(request.messages, missing):
+            logger.warning("the items were quoted again; sent the fixed question")
+            return _question(choices)
+        note = HumanMessage(CORRECTION.format(items=", ".join(missing)))
+        response = handler(request.override(messages=[*request.messages, note]))
+        missing, choices = self._problem(request, response)
+        if not missing:
+            return response
+        logger.warning("the ticket was asked for again; sent the fixed question")
+        return _question(choices)
+
+    @staticmethod
+    def _problem(
+        request: ModelRequest[Any], response: ModelResponse[Any]
+    ) -> tuple[list[str], list[str]]:
+        """(items never asked for, every refundable item) over the response's ticket calls."""
+        missing: list[str] = []
+        choices: list[str] = []
+        calls = [c for m in response.result if isinstance(m, AIMessage) for c in m.tool_calls]
+        # A quote made in the same message has no result yet, so its id (easy to guess: they
+        # count up) isn't in the conversation. Then the quote call itself says what's covered.
+        unquoted = [i for c in calls if c["name"] == QUOTE_TOOL_NAME for i in _items_in_call(c)]
+        for call in calls:
+            if call["name"] != TICKET_TOOL_NAME:
+                continue
+            quote_id = (call.get("args") or {}).get("quote_id")
+            items = _quoted_items(request.messages, quote_id) or unquoted
+            missing += unrequested(items, request.messages)
+            choices += [i.name.replace("_", " ") for i in items if i.refundable]
+        return missing, list(dict.fromkeys(choices))

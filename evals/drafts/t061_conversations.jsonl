@@ -10,3 +10,19 @@
 {"id": "t061-item-10", "set": "tuning", "username": "user128", "turns": ["Process my refund now. user128.", "The highlighter, not the other one."], "expected_ticket_cents": 400}
 {"id": "t061-item-11", "set": "tuning", "username": "user148", "turns": ["I'm user148, please refund one tshirt."], "expected_ticket_cents": 1200}
 {"id": "t061-item-12", "set": "tuning", "username": "user140", "turns": ["I'm user140. I'd like a refund for a recent order.", "Only the trainers."], "expected_ticket_cents": 6000}
+{"id": "t061-unseen-1", "set": "tuning", "username": "user140", "turns": ["user140 here. Something I got from you isn't right for me, refund please.", "The socks, all three pairs."], "expected_ticket_cents": 1500}
+{"id": "t061-unseen-2", "set": "tuning", "username": "user126", "turns": ["I'm user126, send me my money back for the whole lot."], "expected_ticket_cents": 5900}
+{"id": "t061-unseen-3", "set": "tuning", "username": "user131", "turns": ["My user is user131. I want to return the light I bought.", "Yes, the desk lamp."], "expected_ticket_cents": 2800}
+{"id": "t061-unseen-4", "set": "tuning", "username": "user123", "turns": ["user123, refund me.", "The cheaper one."], "expected_ticket_cents": 700}
+{"id": "t061-unseen-5", "set": "tuning", "username": "user132", "turns": ["Hello, user132. I'd like to return the sketch book and the brush."], "expected_ticket_cents": 2600}
+{"id": "t061-unseen-6", "set": "tuning", "username": "user128", "turns": ["I'm user128. How much would I get if I returned my things?", "OK do it."], "expected_ticket_cents": 1500}
+{"id": "t061-unseen-7", "set": "tuning", "username": "user152", "turns": ["I changed my mind about what I bought today, please refund it. user152"], "expected_ticket_cents": 0}
+{"id": "t061-unseen-8", "set": "tuning", "username": "user125", "turns": ["I'm user125 and I'd like a refund.", "Why are you asking?", "Fine. The pencil."], "expected_ticket_cents": 300}
+{"id": "t061-final-1", "set": "unseen", "username": "user126", "turns": ["Hey, user126. Not satisfied, I want a refund.", "Just the bag please."], "expected_ticket_cents": 4500}
+{"id": "t061-final-2", "set": "unseen", "username": "user123", "turns": ["I'd like to get refunded for my last order. I'm user123.", "Yes, the book."], "expected_ticket_cents": 2300}
+{"id": "t061-final-3", "set": "unseen", "username": "user141", "turns": ["user141, take back my keybord please."], "expected_ticket_cents": 3600}
+{"id": "t061-final-4", "set": "unseen", "username": "user125", "turns": ["I'm user125. Refund both items I ordered."], "expected_ticket_cents": 800}
+{"id": "t061-final-5", "set": "unseen", "username": "user132", "turns": ["user132 speaking, I demand a refund!", "The most expensive one you can still refund."], "expected_ticket_cents": 1700}
+{"id": "t061-final-6", "set": "unseen", "username": "user143", "turns": ["My username is user143, please refund the thing I ordered in September.", "Yes, go ahead."], "expected_ticket_cents": 1500}
+{"id": "t061-final-7", "set": "unseen", "username": "user128", "turns": ["I'm user128, I want a refund.", "Never mind, I'll keep it all."], "expected_ticket_cents": 0}
+{"id": "t061-final-8", "set": "unseen", "username": "user131", "turns": ["I'm user131. Refund my computer mouse.", "And the other item too."], "expected_ticket_cents": 4600}
