@@ -42,7 +42,7 @@ from evals.judges import (
     make_judge,
     require_budget,
 )
-from evals.metrics.conversation import CHATBOT_ROLE, conversational_metrics
+from evals.metrics.conversation import CHATBOT_ROLE, OBSERVE_ONLY, conversational_metrics
 from evals.oracle import decide
 from evals.references import expected_output, tools_called
 from evals.rescore import copy_run
@@ -534,6 +534,15 @@ def render_multiturn_summary(store: RunStore, cases: Sequence[Case]) -> str:
         "|---|---|---|---|---|---|---|",
         *(_metric_line(m, [r for r in rows if r.metric == m]) for m in active_metrics),
         "",
+        *(
+            []
+            if code_only
+            else [
+                f"{' and '.join(sorted(OBSERVE_ONLY))} are observe-only (D-053):"
+                " they have a mean but never pass or fail.",
+                "",
+            ]
+        ),
         "## Critical and high cases",
         "",
     ]
@@ -555,7 +564,7 @@ def render_multiturn_summary(store: RunStore, cases: Sequence[Case]) -> str:
             "| Metric | " + " | ".join(f"k={k}" for k in ks) + " | Cases |",
             "|---|" + "---|" * (meta.repeats + 1),
         ]
-        for metric in (None, *active_metrics):
+        for metric in (None, *(m for m in active_metrics if m not in OBSERVE_ONLY)):
             counted = len(repeat_results(rows, metric, meta.repeats))
             values = pass_hat_k(rows, metric, meta.repeats)
             cells_str = " | ".join("–" if (v := values.get(k)) is None else f"{v:.0%}" for k in ks)

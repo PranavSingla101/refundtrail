@@ -13,7 +13,7 @@ The same 10 stored v1 conversations (`multiturn-v1-20261215-202251`), scored aga
 - **Knowledge Retention and Role Adherence still aren't reliable.** Round 2 made Role Adherence worse than round 1 on good conversations, with reasons that contradict its own role text. Tuning stopped after two rounds, so as not to fit 10 conversations.
 - **Limits:** the rules were tuned on these same 10 conversations, one judge run each, and the bad conversations were written by Claude. None of this shows the metrics hold up on new conversations.
 
-Final run: `evals/results/multiturn-v1-20261215-202251-rescore-gemma4-26b-iq4-latest-20261216-010543/`. Round 1 wasn't committed.
+Final run: `evals/results/multiturn-v1-20261215-202251-rescore-gemma4-26b-iq4-latest-20261216-010543/`. Round 1 wasn't committed. It was scored before D-053, so it still shows pass/fail for Knowledge Retention and Role Adherence, which are now observe-only.
 
 ## Bad conversations (round 2)
 

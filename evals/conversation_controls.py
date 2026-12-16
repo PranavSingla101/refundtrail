@@ -14,11 +14,13 @@ from dataclasses import dataclass
 from deepeval.test_case import ConversationalTestCase, Turn
 
 from evals.judges import make_judge
+from evals.metrics.base import THRESHOLD
 from evals.metrics.conversation import conversational_metrics
 from evals.multiturn import load_multiturn_cases, to_conversational_test_case
 from evals.scoring import score
 from evals.store import RESULTS_DIR, RunStore
 from refundtrail.config import get_settings
+from refundtrail.contracts import MetricScore
 
 COMPLETE, RETAIN, ROLE = "Conversation Completeness", "Knowledge Retention", "Role Adherence"
 
@@ -137,6 +139,11 @@ def apply(control: Control, good: ConversationalTestCase) -> ConversationalTestC
     )
 
 
+def is_caught(row: MetricScore) -> bool:
+    """Scored below 0.8. Not `success`, which an observe-only metric never has (D-053)."""
+    return row.score is not None and row.score < THRESHOLD
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="evals.conversation_controls", description=__doc__)
     parser.add_argument("--run", required=True, help="multiturn run to take conversations from")
@@ -154,7 +161,7 @@ def main() -> int:
             if metric.__name__ not in control.must_fail:
                 continue
             row = score(metric, bad, chain, case_id=case.id, repeat=0)  # type: ignore[arg-type]
-            caught = row.success is False
+            caught = is_caught(row)
             missed += not caught
             note = " ".join((row.error or row.reason or "").split()).replace("|", "/")
             print(

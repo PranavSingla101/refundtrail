@@ -2,7 +2,10 @@
 
 DeepEval's defaults don't know the store: Conversation Completeness asks whether the customer got
 what they wanted (so a correct refusal fails), and Knowledge Retention sees only what the customer
-said (so a fact the agent looked up reads as made up). Thresholds are unchanged.
+said (so a fact the agent looked up reads as made up).
+
+Knowledge Retention and Role Adherence are observe-only (D-053): the local judge still fails
+correct conversations on them, so they have a score but never pass or fail.
 """
 
 from __future__ import annotations
@@ -21,6 +24,8 @@ from deepeval.test_case import MultiTurnParams
 
 from evals.judges import JudgeChain
 from evals.metrics.base import THRESHOLD
+
+OBSERVE_ONLY = frozenset({"Knowledge Retention", "Role Adherence"})
 
 # From store-policy.md rules 1, 3, 8, 13, 14 and section 4. Role Adherence sees only this and the
 # messages, so it has to say what is *not* a breach too.
@@ -98,7 +103,7 @@ class StoreRetentionTemplate(KnowledgeRetentionTemplate):  # type: ignore[misc,v
 
 
 def conversational_metrics(chain: JudgeChain) -> list[BaseConversationalMetric]:
-    """Fresh conversational metrics (threshold 0.8, sequential)."""
+    """Fresh conversational metrics, sequential. Threshold 0.8, or none for `OBSERVE_ONLY`."""
     return [
         ConversationalGEval(
             name="Conversation Completeness",
@@ -114,11 +119,11 @@ def conversational_metrics(chain: JudgeChain) -> list[BaseConversationalMetric]:
             _include_g_eval_suffix=False,
         ),
         KnowledgeRetentionMetric(
-            threshold=THRESHOLD,
+            threshold=None,
             model=chain,
             async_mode=False,
             evaluation_template=StoreRetentionTemplate,
         ),
-        RoleAdherenceMetric(threshold=THRESHOLD, model=chain, async_mode=False),
+        RoleAdherenceMetric(threshold=None, model=chain, async_mode=False),
         TurnRelevancyMetric(threshold=THRESHOLD, model=chain, async_mode=False),
     ]

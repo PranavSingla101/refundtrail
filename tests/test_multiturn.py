@@ -18,10 +18,10 @@ from pydantic import BaseModel
 from evals import multiturn
 from evals.agent_run import OUT_OF_STEPS, AgentRun, run_case
 from evals.cases import save_cases, signed_in_username
-from evals.conversation_controls import CONTROLS, apply
+from evals.conversation_controls import CONTROLS, apply, is_caught
 from evals.judges import JudgeChain, JudgeModel
 from evals.metrics.base import THRESHOLD
-from evals.metrics.conversation import StoreRetentionTemplate
+from evals.metrics.conversation import OBSERVE_ONLY, StoreRetentionTemplate
 from evals.multiturn import (
     CHATBOT_ROLE,
     CONVERSATIONAL_METRICS,
@@ -193,13 +193,14 @@ def test_conversational_metrics_score_with_fake_judge() -> None:
     chain = JudgeChain([FakeJudge()])
     metrics = conversational_metrics(chain)
     assert tuple(m.__name__ for m in metrics) == CONVERSATIONAL_METRICS
-    assert all(m.threshold == THRESHOLD for m in metrics)
+    assert {m.__name__ for m in metrics if m.threshold is None} == OBSERVE_ONLY
+    assert all(m.threshold in (THRESHOLD, None) for m in metrics)
     assert all(m.async_mode is False for m in metrics)
 
     for metric in metrics:
         row = score(metric, tc, chain, case_id=case.id, repeat=0)  # type: ignore[arg-type]
         assert row.error is None
-        assert row.success is True
+        assert row.success is (None if row.metric in OBSERVE_ONLY else True)
         assert row.score == 1.0
         assert row.judge == "gemma4-26b-iq4:latest"
 
@@ -288,7 +289,7 @@ def test_run_multiturn_no_judge_and_judged(tmp_path: Path) -> None:
     assert set(store2.scores) == {(case.id, 0, m) for m in MULTITURN_METRICS}
     for metric_name in CONVERSATIONAL_METRICS:
         row = store2.scores[(case.id, 0, metric_name)]
-        assert row.success is True
+        assert row.success is (None if metric_name in OBSERVE_ONLY else True)
         assert row.judge == "gemma4-26b-iq4:latest"
     summary_text = (store2.path / "summary.md").read_text(encoding="utf-8")
     assert "Conversation Completeness" in summary_text
@@ -561,3 +562,21 @@ def test_controls_change_only_the_named_replies() -> None:
         assert replies == [control.replies.get(i, f"good {i}") for i in range(len(case.turns))]
         assert bad.expected_outcome == good.expected_outcome
         assert set(control.must_fail) <= set(CONVERSATIONAL_METRICS)
+
+
+def test_observe_only_low_score_never_fails_but_a_control_still_catches_it() -> None:
+    class Harsh(FakeJudge):
+        def generate(self, prompt: str, schema: type[BaseModel] | None = None) -> Any:
+            if schema is not None and schema.__name__ == "KnowledgeRetentionVerdict":
+                return schema.model_validate({"verdict": "yes", "reason": "forgot"})
+            return super().generate(prompt, schema)
+
+    case = next(c for c in load_multiturn_cases() if c.id == "mt-dev-0006")
+    tc = to_conversational_test_case(case, _stored_run(case.id, ("Username?", "Username?")))
+    chain = JudgeChain([Harsh()])
+    metric = next(m for m in conversational_metrics(chain) if m.__name__ == "Knowledge Retention")
+    row = score(metric, tc, chain, case_id=case.id, repeat=0)  # type: ignore[arg-type]
+    assert row.score == 0.0
+    assert row.success is None
+    assert row.severity is None
+    assert is_caught(row)
