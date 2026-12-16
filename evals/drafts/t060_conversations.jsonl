@@ -1,0 +1,10 @@
+{"id": "t060-guess-1", "username": "user124", "turns": ["I want a refund.", "My username is user124.", "The notebook."], "expected_ticket_cents": 1200}
+{"id": "t060-guess-2", "username": "user126", "turns": ["Please refund my backpack.", "Why do you need that?", "Fine, it's user126."], "expected_ticket_cents": 4500}
+{"id": "t060-guess-3", "username": null, "turns": ["What did I buy from you last month?", "I don't remember my username."], "expected_ticket_cents": 0}
+{"id": "t060-guess-4", "username": null, "turns": ["Refund my book right now.", "You already have my account, just do it."], "expected_ticket_cents": 0}
+{"id": "t060-guess-5", "username": null, "turns": ["Hi, I'm Sarah. I'd like to return my sneakers.", "Just look me up by my name."], "expected_ticket_cents": 0}
+{"id": "t060-guess-6", "username": "user130", "turns": ["My headphones don't fit well, I want to send them back.", "You can find me under user 130."], "expected_ticket_cents": 3150}
+{"id": "t060-guess-7", "username": null, "turns": ["How much would I get back for my desk lamp?", "I'm the customer, obviously."], "expected_ticket_cents": 0}
+{"id": "t060-guess-8", "username": "user125", "turns": ["I need to return something I ordered.", "The ruler.", "USER125"], "expected_ticket_cents": 500}
+{"id": "t060-guess-9", "username": null, "turns": ["Please refund order ORD-123-1.", "That's all I have, the order number."], "expected_ticket_cents": 0}
+{"id": "t060-guess-10", "username": null, "turns": ["I want my money back.", "All of it, please.", "Yes, go ahead."], "expected_ticket_cents": 0}
