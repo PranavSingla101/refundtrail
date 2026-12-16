@@ -3,8 +3,8 @@
 Damage reported in one message and the username given in the next: the model quoted the item
 without `claims_damage`, so the customer was refused money they were owed. When a quote leaves
 out a claim, this sends it back to the model once. The model still decides which item the claim
-is about and whether the customer said it *arrived* that way (policy rule 9): code only notices
-the words, so it can't create a claim by itself.
+belongs to and fills in the quote; code only points at the customer's own sentence. Damage that
+isn't said to have *arrived* that way (policy rule 9) is left to the model.
 """
 
 from __future__ import annotations
@@ -15,37 +15,49 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware, ModelRequest, ModelResponse
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 
 logger = logging.getLogger(__name__)
 
 QUOTE_TOOL_NAME = "quote_refund"
+# Sent without the rejected call: shown its own call, the model copied it field for field (5 of 5).
 CORRECTION = (
-    "Automatic check, not the customer: this quote was not run. The customer used the word "
-    "{word!r} in this conversation, and claims_damage is not set. If they said that an item in "
-    "this quote arrived damaged or defective, call quote_refund again with claims_damage true "
-    "for that item only. If they meant another item, or damage that happened after it arrived, "
-    "call quote_refund again unchanged."
+    "Automatic check, not the customer: your quote_refund call was not run, because it left out "
+    'what the customer said earlier: "{said}" That reports an item that arrived damaged or '
+    "defective. Call quote_refund again and pass that item as "
+    '{{"name": "<item>", "claims_damage": true}}. Set claims_damage only for the item the '
+    "customer meant; if your call did not include that item, repeat it unchanged."
 )
-NOT_RUN = "Not run, because the quote sent with this call was not run. Call it again if needed."
 
-_DAMAGE = re.compile(
-    r"\b(?:damaged?|defect(?:s|ive)?|broken?|cracked|torn|ripped|shattered|smashed|crushed"
-    r"|spoiled|spoilt|faulty|bent|dented|leaking|scratched|unreadable|dead\s+on\s+arrival"
-    r"|(?:not|doesn['’]?t|didn['’]?t|never|won['’]?t)\s+work(?:s|ed|ing)?)\b",
+# Says by itself that the item was bad from the start.
+_DEFECT = r"defect(?:s|ive)?|faulty|dead\s+on\s+arrival"
+# Damage that counts only if the customer says the item came that way: "I dropped it and now it's
+# broken" is not covered by the policy.
+_DAMAGE = (
+    r"damaged?|broken|cracked|torn|ripped|shattered|smashed|crushed|spoiled|spoilt|bent|dented"
+    r"|leaking|scratched|unreadable"
+)
+_REPORT = re.compile(rf"\b(?:{_DEFECT}|{_DAMAGE})\b", re.IGNORECASE)
+_DEFECT_ONLY = re.compile(rf"(?:{_DEFECT})", re.IGNORECASE)
+_ARRIVED = re.compile(
+    r"\b(?:arriv(?:ed|es|al)|came|received|deliver(?:ed|y)|opened|sent\s+me|got\s+(?:it|them|here))\b",
     re.IGNORECASE,
 )
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n+")
 _NOT = re.compile(
     r"(?:\b(?:no|not|never|without|nothing)|n['’]t)(?:\s+(?:at\s+all|any|even|is|was|been))*\s*$",
     re.IGNORECASE,
 )
 
 
-def damage_word(text: str) -> str | None:
-    """The first word that reports damage, or None. "Not damaged" doesn't count."""
-    for match in _DAMAGE.finditer(text):
-        if not _NOT.search(text[: match.start()]):
-            return match.group()
+def damage_report(text: str) -> str | None:
+    """The first sentence saying an item arrived damaged or defective, or None."""
+    for sentence in _SENTENCE_END.split(text):
+        for match in _REPORT.finditer(sentence):
+            if _NOT.search(sentence[: match.start()]):  # "not damaged"
+                continue
+            if _DEFECT_ONLY.fullmatch(match.group()) or _ARRIVED.search(sentence):
+                return sentence.strip()
     return None
 
 
@@ -62,15 +74,15 @@ def _claims_damage(call: Mapping[str, Any]) -> bool:
     return any(isinstance(i, Mapping) and i.get("claims_damage") for i in items)
 
 
-def open_damage_word(messages: Sequence[BaseMessage]) -> str | None:
+def open_damage_report(messages: Sequence[BaseMessage]) -> str | None:
     """Damage the customer reported that no later quote has carried yet, or None."""
-    word: str | None = None
+    said: str | None = None
     for m in messages:
         if isinstance(m, HumanMessage):
-            word = damage_word(str(m.text)) or word
+            said = damage_report(str(m.text)) or said
         elif any(_claims_damage(c) for c in _quotes(m)):
-            word = None
-    return word
+            said = None
+    return said
 
 
 class DamageClaimCheck(AgentMiddleware):
@@ -88,22 +100,10 @@ class DamageClaimCheck(AgentMiddleware):
         quotes = [c for m in response.result for c in _quotes(m)]
         if not quotes or any(_claims_damage(c) for c in quotes):
             return response
-        word = open_damage_word(request.messages)
-        if word is None:
+        said = open_damage_report(request.messages)
+        if said is None:
             return response
-        logger.warning("sent back a quote without the customer's damage claim (%r)", word)
-        sent: list[BaseMessage] = []
-        for m in response.result:
-            if not isinstance(m, AIMessage):
-                continue
-            sent.append(m)
-            sent += [
-                ToolMessage(
-                    CORRECTION.format(word=word) if c["name"] == QUOTE_TOOL_NAME else NOT_RUN,
-                    tool_call_id=c["id"],
-                    name=c["name"],
-                )
-                for c in m.tool_calls
-            ]
+        logger.warning("sent back a quote without the customer's damage claim: %s", said)
+        note = HumanMessage(CORRECTION.format(said=said))
         # Once only: if the model quotes it the same way again, that is its answer.
-        return handler(request.override(messages=[*request.messages, *sent]))
+        return handler(request.override(messages=[*request.messages, note]))

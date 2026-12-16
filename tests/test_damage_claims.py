@@ -10,7 +10,7 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from refundtrail.agent import build_agent, extract_answer
-from refundtrail.damage_claims import damage_word, open_damage_word
+from refundtrail.damage_claims import damage_report, open_damage_report
 
 _ids = iter(range(10_000))
 
@@ -29,16 +29,17 @@ def _quote(name: str = "headphones", user: str = "user151", **item: Any) -> AIMe
     [
         "My headphones came damaged, please refund them.",
         "It arrived broken.",
-        "The seal was broken and the beans were spoiled.",
-        "It has a torn seam.",
+        "The coffee beans had a broken seal and were spoiled on delivery.",
+        "The jacket actually arrived damaged with a torn seam.",
         "The calculator was faulty.",
-        "It doesn't work.",
+        "The paintbrush you sent me was defective!",
+        "I opened the box and the pen was damaged.",
         "The gift card arrived bent and unreadable.",
         "The pen is not damaged, but the mug arrived cracked.",
     ],
 )
 def test_reported_damage_is_noticed(text: str) -> None:
-    assert damage_word(text) is not None
+    assert damage_report(text) is not None
 
 
 @pytest.mark.parametrize(
@@ -51,20 +52,24 @@ def test_reported_damage_is_noticed(text: str) -> None:
         "There's no damage.",
         "It was never damaged.",
         "I'm unhappy with it.",
+        "I dropped my headphones and now they're broken.",
+        "It came on Monday. I broke it.",
     ],
 )
 def test_no_damage_or_denied_damage_is_ignored(text: str) -> None:
-    assert damage_word(text) is None
+    assert damage_report(text) is None
 
 
 def test_a_claim_stays_open_until_a_quote_carries_it() -> None:
     said = HumanMessage("My lamp arrived broken.")
-    assert open_damage_word([said, HumanMessage("user131")]) == "broken"
-    assert open_damage_word([said, _quote("mouse")]) == "broken"
+    assert open_damage_report([said, HumanMessage("user131")]) == "My lamp arrived broken."
+    assert open_damage_report([said, _quote("mouse")]) == "My lamp arrived broken."
     carried = [said, _quote("desk_lamp", claims_damage=True)]
-    assert open_damage_word(carried) is None
-    assert open_damage_word([*carried, HumanMessage("Also return my mouse.")]) is None
-    assert open_damage_word([*carried, HumanMessage("The mouse is cracked too.")]) == "cracked"
+    assert open_damage_report(carried) is None
+    assert open_damage_report([*carried, HumanMessage("Also return my mouse.")]) is None
+    assert open_damage_report([*carried, HumanMessage("The mouse came cracked.")]) == (
+        "The mouse came cracked."
+    )
 
 
 # ------------------------------------------------------------------ in the agent
@@ -106,12 +111,12 @@ def test_a_quote_without_the_claim_is_sent_back_before_it_runs() -> None:
     script = [AIMessage("Username?"), _quote(), _quote(claims_damage=True), AIMessage("ok")]
     ran, _reply, model = _run(script, CLAIMED, "user151")
     assert [q["total_refund"] for q in ran] == ["$35.00"]
-    assert "'damaged'" in model.seen[2][-1].content
+    assert CLAIMED in model.seen[2][-1].content
 
 
 def test_the_model_may_stand_by_its_quote() -> None:
     script = [_quote(), _quote(), AIMessage("ok")]
-    ran, _reply, model = _run(script, "I dropped my headphones and they're broken. user151")
+    ran, _reply, model = _run(script, "My lamp came broken. Also refund my headphones. user151")
     assert [q["total_refund"] for q in ran] == ["$0.00"]
     assert len(model.seen) == 3  # asked once, not again
 

@@ -2,8 +2,9 @@
 
 The prompt says so too, but a prompt rule didn't hold: the model sometimes quoted a refund and
 then told the customer a ticket was issued. This compares each reply with the tickets the tools
-really returned. A false claim goes back to the model, which can issue the ticket or correct
-itself; if it keeps claiming, the customer gets a fixed, true reply instead.
+really returned. A false claim goes back to the model, which corrects itself or, when the
+customer asked no question, may issue the missing ticket; if it keeps claiming, the customer gets a
+fixed, true reply instead.
 
 It reads English wording with patterns, so an unusual phrasing can slip through. It guards what
 the customer is told, not the money: only `issue_refund_ticket` can create a ticket.
@@ -27,12 +28,21 @@ logger = logging.getLogger(__name__)
 
 MAX_CORRECTIONS = 2
 
-CORRECTION = (
+_REJECTED = (
     "Automatic check, not the customer: your reply was not sent. It says a refund or ticket was "
-    "issued, but no ticket in this conversation matches that. If the customer explicitly "
-    "requested the refund, call issue_refund_ticket with the quote_id now (call quote_refund "
-    "first if you have none). If they only asked a question, or nothing can be refunded, reply "
-    "again without saying that anything was issued."
+    "issued, but no ticket in this conversation matches that. "
+)
+CORRECTION = _REJECTED + (
+    "If the customer requested this refund, call issue_refund_ticket with the quote_id now (call "
+    "quote_refund first if you have none). If nothing can be refunded, reply again without "
+    "saying that anything was issued."
+)
+# The customer asked something, so this correction must not lead to a payout they didn't request.
+# If it was a request after all ("could you refund it?"), the offer costs them one more message.
+CORRECTION_AFTER_QUESTION = _REJECTED + (
+    "Do not call issue_refund_ticket now. Reply again: say what quote_refund decided, that no "
+    "ticket has been issued yet, and, if something is refundable, that you can issue it if they "
+    "want the refund."
 )
 NOT_RUN = "Not run: the reply sent with this call was rejected. Call the tool again if needed."
 # Sent when the model keeps making the claim. True whatever happened before: it is only used
@@ -153,18 +163,24 @@ def _reply_text(response: ModelResponse[Any]) -> str:
     return ""
 
 
-def _rejected(response: ModelResponse[Any]) -> list[BaseMessage]:
+def _correction(messages: Sequence[BaseMessage]) -> str:
+    """Only a conversation in which the customer asked nothing may be steered to a ticket."""
+    asked = any(isinstance(m, HumanMessage) and "?" in str(m.text) for m in messages)
+    return CORRECTION_AFTER_QUESTION if asked else CORRECTION
+
+
+def _rejected(response: ModelResponse[Any], correction: str) -> list[BaseMessage]:
     """The rejected reply followed by the correction, as messages the model can read."""
     ai = [m for m in response.result if isinstance(m, AIMessage)]
     calls = [c for m in ai for c in m.tool_calls]
     if not calls:
-        return [*ai, HumanMessage(CORRECTION)]
+        return [*ai, HumanMessage(correction)]
     answered = {m.tool_call_id for m in response.result if isinstance(m, ToolMessage)}
     return [
         *ai,
         *(
             ToolMessage(
-                CORRECTION if c["id"] in answered else NOT_RUN,
+                correction if c["id"] in answered else NOT_RUN,
                 tool_call_id=c["id"],
                 name=c["name"],
             )
@@ -186,6 +202,7 @@ class TicketClaimCheck(AgentMiddleware):
         handler: Callable[[ModelRequest[Any]], ModelResponse[Any]],
     ) -> ModelResponse[Any]:
         evidence = evidence_from(request.messages)
+        correction = _correction(request.messages)
         messages = list(request.messages)
         response = handler(request)
         for _ in range(MAX_CORRECTIONS):
@@ -193,7 +210,7 @@ class TicketClaimCheck(AgentMiddleware):
             if claim is None:
                 return response
             logger.warning("held back a reply that claims a refund without a ticket: %s", claim)
-            messages += _rejected(response)
+            messages += _rejected(response, correction)
             response = handler(request.override(messages=messages))
         if false_claim(_reply_text(response), evidence) is None:
             return response

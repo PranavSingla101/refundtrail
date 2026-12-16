@@ -9,7 +9,14 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, ToolMessage
 
 from refundtrail.agent import build_agent, extract_answer, pending_approvals, resume_command
-from refundtrail.ticket_claims import CORRECTION, SAFE_REPLY, Evidence, evidence_from, false_claim
+from refundtrail.ticket_claims import (
+    CORRECTION,
+    CORRECTION_AFTER_QUESTION,
+    SAFE_REPLY,
+    Evidence,
+    evidence_from,
+    false_claim,
+)
 
 CLAIM = "A refund ticket for $12.00 was issued for the notebook; it should arrive soon."
 
@@ -116,11 +123,13 @@ class _Scripted(GenericFakeChatModel):
         return super()._generate(messages, *a, **k)
 
 
-def _run(version: str, *script: AIMessage) -> tuple[Any, Any, _Scripted]:
+def _run(
+    version: str, *script: AIMessage, says: str = "Refund my notebook, user124"
+) -> tuple[Any, Any, _Scripted]:
     model = _Scripted(messages=iter(script), seen=[])
     agent = build_agent(version, model=model)
     config = {"configurable": {"thread_id": "t"}}
-    response = agent.invoke({"messages": [("user", "Refund my notebook, user124")]}, config)
+    response = agent.invoke({"messages": [("user", says)]}, config)
     while pending := pending_approvals(response):
         response = agent.invoke(resume_command([True] * len(pending)), config)
     return response, extract_answer(response), model
@@ -139,6 +148,15 @@ def test_a_false_claim_is_sent_back_and_the_ticket_gets_issued() -> None:
     assert model.seen[2][-1].content == CORRECTION
     # The rejected reply is gone from the saved conversation.
     assert CORRECTION not in [m.content for m in response["messages"]]
+
+
+def test_the_correction_never_steers_a_question_to_a_ticket() -> None:
+    honest = "Yes, you would get $12.00 back. No ticket has been issued yet."
+    asked = "Can I get a refund for my notebook? I'm user124."
+    _response, (answer, _), model = _run("v1", _quote(), _says(CLAIM), _says(honest), says=asked)
+    assert model.seen[2][-1].content == CORRECTION_AFTER_QUESTION
+    assert "Do not call issue_refund_ticket" in CORRECTION_AFTER_QUESTION
+    assert answer.answer == honest
 
 
 def test_the_model_can_correct_itself_instead() -> None:
