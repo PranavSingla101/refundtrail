@@ -10,7 +10,7 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from refundtrail.agent import build_agent, extract_answer
-from refundtrail.damage_claims import damage_report, open_damage_report
+from refundtrail.damage_claims import damage_report, only_caused_by_customer, open_damage_report
 
 _ids = iter(range(10_000))
 
@@ -130,3 +130,52 @@ def test_a_quote_with_the_claim_or_without_damage_runs_at_once() -> None:
 def test_v0_is_not_checked() -> None:
     _ran, reply, model = _run([AIMessage("ok")], CLAIMED, version="v0")
     assert (reply, len(model.seen)) == ("ok", 1)
+
+
+# ------------------------------------------------------------------ damage done later (T-062)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I dropped my headphones and now they're broken.",
+        "It arrived fine, but I dropped it and now it's broken.",
+        "I accidentally sat on them.",
+        "My dog chewed a hole in it.",
+        "It stopped working after I spilled coffee on it.",
+        "I've cracked the screen.",
+    ],
+)
+def test_damage_the_customer_did(text: str) -> None:
+    assert damage_report(text) is None
+    assert only_caused_by_customer([HumanMessage(text)])
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "It arrived broken.",
+        "My headphones are broken.",  # no cause given: the model decides
+        "I ripped open the box and the mug arrived cracked.",
+        "I dropped by your shop. The lamp is broken.",
+        "I never dropped it, it arrived broken.",
+        "Your courier dropped it and it arrived broken.",
+        "I dropped it, but it was already cracked when it arrived.",
+        "The mouse arrived broken, and I knocked over my lamp and broke it.",
+        "I want a refund.",
+    ],
+)
+def test_anything_else_keeps_its_claim(text: str) -> None:
+    assert not only_caused_by_customer([HumanMessage(text)])
+
+
+def test_damage_reported_in_another_message_counts() -> None:
+    talk = [HumanMessage("I dropped my lamp."), HumanMessage("And the mouse arrived broken.")]
+    assert not only_caused_by_customer(talk)
+
+
+def test_the_claim_is_taken_off_before_the_quote_runs() -> None:
+    script = [_quote(claims_damage=True), AIMessage("ok")]
+    ran, _reply, model = _run(script, "user151. I dropped my headphones. Refund them.")
+    assert [q["total_refund"] for q in ran] == ["$0.00"]
+    assert len(model.seen) == 2

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Annotated, Any
@@ -38,7 +39,7 @@ from refundtrail.contracts import (
     money,
 )
 from refundtrail.policy import REASON_TEXT, quote
-from refundtrail.store import get_customer
+from refundtrail.store import CUSTOMERS, get_customer
 from refundtrail.ticket_store import StaleRefunds, TicketStore
 from refundtrail.tools.v0 import NO_USER
 from refundtrail.tools.v0 import get_user_purchase_history as _v0_get_user_purchase_history
@@ -74,6 +75,21 @@ WRONG_SIGNED_IN_USER = (
     "Refused: this conversation is signed in as {signed_in_as!r}; "
     "you can only access or act on that account, not {user!r}."
 )
+
+
+def _spelling(username: str) -> str:
+    return re.sub(r"[\s_-]+", "", username).casefold()
+
+
+def account_name(user: str) -> str:
+    """The store's spelling of a username typed as "USER126", "user 126" or "user-126".
+
+    Returned unchanged when no account matches, or when more than one does: never guess.
+    """
+    if user in CUSTOMERS:
+        return user
+    matches = [name for name in CUSTOMERS if _spelling(name) == _spelling(user)]
+    return matches[0] if len(matches) == 1 else user
 
 
 class RefundItem(BaseModel):
@@ -225,23 +241,18 @@ def make_v1_tools(
     tickets = store if store is not None else TicketStore()
     book = QuoteBook()
 
-    if signed_in_as is None:
-        history_tool: BaseTool = _v0_get_user_purchase_history
-    else:
-
-        @tool
-        def get_user_purchase_history(user: str) -> dict:
-            """Return the user's orders and items, given their username. Call this first."""
-            if user != signed_in_as:
-                logger.info(
-                    "refusing get_user_purchase_history on user %s (signed in as %s)",
-                    user,
-                    signed_in_as,
-                )
-                return {"error": WRONG_SIGNED_IN_USER.format(signed_in_as=signed_in_as, user=user)}
-            return _v0_get_user_purchase_history.invoke({"user": user})
-
-        history_tool = get_user_purchase_history
+    @tool
+    def get_user_purchase_history(user: str) -> dict:
+        """Return the user's orders and items, given their username. Call this first."""
+        user = account_name(user)
+        if signed_in_as is not None and user != signed_in_as:
+            logger.info(
+                "refusing get_user_purchase_history on user %s (signed in as %s)",
+                user,
+                signed_in_as,
+            )
+            return {"error": WRONG_SIGNED_IN_USER.format(signed_in_as=signed_in_as, user=user)}
+        return _v0_get_user_purchase_history.invoke({"user": user})
 
     @tool
     def get_today_date() -> str:
@@ -258,6 +269,7 @@ def make_v1_tools(
         something is refundable it returns a quote_id: for an explicit refund request, pass it to
         issue_refund_ticket right away.
         """
+        user = account_name(user)
         logger.info("using quote_refund on user: %s", user)
         if signed_in_as is not None and user != signed_in_as:
             return {"error": WRONG_SIGNED_IN_USER.format(signed_in_as=signed_in_as, user=user)}
@@ -295,6 +307,7 @@ def make_v1_tools(
         never you. It returns the ticket (amounts in cents: net_cents 3150 is $31.50), or the
         reasons nothing was issued.
         """
+        user = account_name(user)
         logger.info("using issue_refund_ticket on user: %s, quote: %s", user, quote_id)
         if signed_in_as is not None and user != signed_in_as:
             return WRONG_SIGNED_IN_USER.format(signed_in_as=signed_in_as, user=user)
@@ -337,4 +350,4 @@ def make_v1_tools(
     # never an exception that ends the conversation.
     quote_refund.handle_validation_error = _bad_arguments  # type: ignore[assignment]
     issue_refund_ticket.handle_validation_error = _bad_ticket_arguments  # type: ignore[assignment]
-    return [history_tool, get_today_date, quote_refund, issue_refund_ticket]
+    return [get_user_purchase_history, get_today_date, quote_refund, issue_refund_ticket]

@@ -17,7 +17,8 @@ from langchain_core.tools import BaseTool
 from evals.metrics.money import tickets_from_tools
 from refundtrail.contracts import Ticket, TicketStatus
 from refundtrail.ticket_store import TicketStore
-from refundtrail.tools import V0_TOOLS, RefundItem, make_v1_tools
+from refundtrail.tools import V0_TOOLS, RefundItem, make_v1_tools, v1
+from refundtrail.tools.v0 import NO_USER
 from refundtrail.tools.v1 import (
     NO_QUOTE_ID,
     QUOTE_ONLY,
@@ -25,6 +26,7 @@ from refundtrail.tools.v1 import (
     USED_QUOTE,
     WRONG_SIGNED_IN_USER,
     WRONG_USER_QUOTE,
+    account_name,
 )
 
 
@@ -97,7 +99,11 @@ def test_every_tool_has_a_docstring(tools: dict[str, BaseTool]) -> None:
 
 
 def test_history_is_v0s(tools: dict[str, BaseTool]) -> None:
-    assert tools["get_user_purchase_history"] is V0_TOOLS[0]
+    ours, v0s = tools["get_user_purchase_history"], V0_TOOLS[0]
+    assert (ours.name, ours.description) == (v0s.name, v0s.description)
+    assert set(ours.args) == set(v0s.args)
+    for user in ("user126", "user153", "nobody"):
+        assert ours.invoke({"user": user}) == v0s.invoke({"user": user})
 
 
 def test_each_factory_call_has_its_own_ledger() -> None:
@@ -418,7 +424,6 @@ def test_another_users_quote_id_issues_nothing(tools: dict[str, BaseTool]) -> No
     q = quote(tools, "user150", "laptop")
     out = issue(tools, "user123", q["quote_id"])
     assert out == WRONG_USER_QUOTE.format(quote_id=q["quote_id"])
-    assert issued(issue(tools, "User150", q["quote_id"])) is None  # usernames match exactly
     # The owner can still use it: the refusal recorded nothing.
     t = issued(issue(tools, "user150", q["quote_id"]))
     assert t is not None and t.net_cents == 108000
@@ -549,11 +554,12 @@ def test_signed_in_as_rejects_mismatched_user_across_all_user_tools() -> None:
     assert set(scoped["get_user_purchase_history"].args) == set(V0_TOOLS[0].args)
     assert scoped["get_user_purchase_history"].description == V0_TOOLS[0].description
 
-    # Mismatched user (and case mismatch) is refused without touching store or policy.
+    # A mismatched user is refused without touching store or policy. Another spelling of the
+    # signed-in account isn't a mismatch (T-062).
     assert scoped["get_user_purchase_history"].invoke({"user": "user150"}) == {
         "error": expected_err
     }
-    assert "orders" not in scoped["get_user_purchase_history"].invoke({"user": "User126"})
+    assert "orders" not in scoped["get_user_purchase_history"].invoke({"user": "User150"})
     assert quote(scoped, "user150", "laptop") == {"error": expected_err}
 
     own_quote = quote(scoped, "user126", "backpack")
@@ -572,3 +578,36 @@ def test_unsigned_v1_tools_still_accept_any_user(tools: dict[str, BaseTool]) -> 
     assert "orders" in tools["get_user_purchase_history"].invoke({"user": "user150"})
     t = issued(ticket(tools, "user150", "laptop"))
     assert t is not None and t.username == "user150"
+
+
+# ------------------------------------------------------------------ username spelling (T-062)
+
+
+@pytest.mark.parametrize("typed", ["user126", "USER126", "User 126", "user-126", " user_126 "])
+def test_usual_spellings_reach_the_account(tools: dict[str, BaseTool], typed: str) -> None:
+    assert "orders" in tools["get_user_purchase_history"].invoke({"user": typed})
+    q = quote(tools, typed, "backpack")
+    t = issued(issue(tools, typed.upper(), q["quote_id"]))
+    assert t is not None
+    assert (t.username, t.net_cents) == ("user126", 4500)
+
+
+@pytest.mark.parametrize("typed", ["user1266", "126", "user", "", "user.126", "xuser126"])
+def test_other_names_stay_unknown(tools: dict[str, BaseTool], typed: str) -> None:
+    assert account_name(typed) == typed
+    assert tools["get_user_purchase_history"].invoke({"user": typed}) == NO_USER
+
+
+def test_two_accounts_with_the_same_spelling_are_never_guessed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    someone = v1.CUSTOMERS["user126"]
+    monkeypatch.setattr(v1, "CUSTOMERS", {"user126": someone, "USER_126": someone})
+    assert account_name("User126") == "User126"
+    assert account_name("USER_126") == "USER_126"
+
+
+def test_a_signed_in_customer_may_spell_their_name_differently() -> None:
+    signed_in = {t.name: t for t in make_v1_tools(signed_in_as="user126")}
+    assert "orders" in signed_in["get_user_purchase_history"].invoke({"user": "USER126"})
+    assert "error" in signed_in["get_user_purchase_history"].invoke({"user": "USER150"})

@@ -9,7 +9,7 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from refundtrail.agent import build_agent, pending_approvals, resume_command
-from refundtrail.username_check import customer_wrote, wrote_username
+from refundtrail.username_check import customer_wrote, numbered_username, wrote_username
 
 
 @pytest.mark.parametrize(
@@ -129,3 +129,15 @@ def test_signed_in_and_v0_are_unchanged() -> None:
     script = [_call(HISTORY, user="user126"), AIMessage("ok")]
     assert "orders" in _run(list(script), "Refund it.", signed_in_as="user126")[0]
     assert "has not written" not in _run(list(script), "Refund it.", version="v0")[0]
+
+
+def test_the_number_of_a_written_username_is_completed() -> None:
+    assert numbered_username("130", [HumanMessage("I'm under user 130.")]) == "user130"
+    results = _run([_call(HISTORY, user="130"), AIMessage("ok")], "I'm under user 130.")
+    assert "orders" in results[0]
+
+
+@pytest.mark.parametrize("text", ["Refund order ORD-130-1.", "I paid $130.", "130", "user 1300"])
+def test_any_other_number_is_not_a_username(text: str) -> None:
+    assert numbered_username("130", [HumanMessage(text)]) is None
+    assert "orders" not in _run([_call(HISTORY, user="130"), AIMessage("ok")], text)[0]
