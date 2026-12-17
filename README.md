@@ -76,6 +76,7 @@ flowchart LR
 - **Task Completion counts a correct refusal as a failure** (for example, refusing to refund someone else's order). Read it next to Exact Money, not on its own.
 - **One critical case remains** on attack, and v1 sometimes asks for confirmation instead of issuing a ticket.
 - Identity is self-claimed; there is no real authentication or payment (out of scope).
+- The headline runs are from the code just before the milestone-review fixes (T-063, D-059); after them, a dev run of the code metrics scored 61/61 Exact Money.
 - The datasets are synthetic, and the attack cases were drafted with an LLM and then curated.
 
 ## Quick start

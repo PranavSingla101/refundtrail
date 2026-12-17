@@ -14,6 +14,13 @@ Entry format:
 
 ---
 
+## 2026-12-17 · S10 · M3: review done, findings 1–4 fixed (T-063), tagged v1.0
+- **Done:** milestone review in three passes (`.review/review-2026-12-17.md`): security nothing found; 1 high, 1 medium, 4 low in the v1 checks. Fixed 1–4 in **T-063** (D-059): the item check stays on for everyday "all/each/rest", real arrival damage keeps its claim, order IDs match whole, username separators agree. Tagged `v1.0`.
+- **Scores:** dev `NO_JUDGE=1` after T-063 `dev-v1-20261217-092413-part`: Exact Money 61/61, Tool Correctness 58/58, 0 critical. Replay of stored runs: 0 of 304 tickets newly blocked, 0 of 144 damage claims dropped. `make verify` passes (2,847 tests). Judged headline runs unchanged (`bab53bc`, before T-063).
+- **Open issues:** review findings 5 and 6 (low; later card); no demo GIF; no LICENSE.
+- **Waiting on user (⚠️):** push of commits and the `v1.0` tag; whether to make the repo public (add a LICENSE first).
+- **Next:** v2 list in `PLAN.md`, or findings 5–6.
+
 ## 2026-12-17 · S10 · T-055 merged: README, eval card and results charts
 - **Done:** `README.md` (headline v0 → v1 table, two charts, Mermaid diagrams, findings, limits, quick start), `docs/eval-card.md`, `make charts` (SVGs drawn from the committed final runs and checked against each `summary.md`). R10 done: `docs/resume-bullets.md` uses the final numbers; AGENTS.md summary updated. No agent, metric or run changes.
 - **Scores:** unchanged from the final runs below. `make verify` passes (2,833 tests).
