@@ -163,6 +163,9 @@ def test_damage_the_customer_did(text: str) -> None:
         "I dropped it, but it was already cracked when it arrived.",
         "The mouse arrived broken, and I knocked over my lamp and broke it.",
         "I want a refund.",
+        # M3 review (T-063): damage on arrival without the word "arrived".
+        "I broke the seal and the screen was cracked inside.",
+        "My lamp was cracked out of the box. Also I dropped my mug.",
     ],
 )
 def test_anything_else_keeps_its_claim(text: str) -> None:
@@ -179,3 +182,21 @@ def test_the_claim_is_taken_off_before_the_quote_runs() -> None:
     ran, _reply, model = _run(script, "user151. I dropped my headphones. Refund them.")
     assert [q["total_refund"] for q in ran] == ["$0.00"]
     assert len(model.seen) == 2
+
+
+def test_only_the_item_the_customer_damaged_loses_its_claim() -> None:
+    """M3 review (T-063): a claim for another item in the same quote stays."""
+    from refundtrail.damage_claims import _caused_items
+
+    call = {
+        "name": "quote_refund",
+        "args": {
+            "items": [
+                {"name": "desk_lamp", "claims_damage": True},
+                {"name": "mug", "claims_damage": True},
+            ]
+        },
+    }
+    assert _caused_items(call, ["Also I dropped my mug."]) == {"mug"}
+    # Not named and more than one claim: code can't tell which, so both stay.
+    assert _caused_items(call, ["I dropped it."]) == set()

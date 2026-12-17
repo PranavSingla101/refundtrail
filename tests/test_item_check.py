@@ -238,3 +238,33 @@ def _run_v0(script: list[AIMessage]) -> tuple[None, None, str, _Scripted]:
         {"configurable": {"thread_id": "t"}},
     )
     return None, None, extract_answer(response)[0].answer, model
+
+
+# ------------------------------------------------------------------ M3 review (T-063)
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "I want a refund please, thanks for all your help",
+        "I want a refund, not all of it, just one thing",
+        "refund please, user128. I use it each day",
+        "I'm all set on my end, I just want a refund",
+        "I want a refund. That's all.",
+        "All the best, I want a refund",
+    ],
+)
+def test_an_everyday_all_word_keeps_the_check_on(said: str) -> None:
+    assert unrequested(BOTH, _talk(said)) == ["stapler", "highlighter"]
+
+
+@pytest.mark.parametrize(
+    "said",
+    ["Refund them all.", "All of them please.", "Both, please.", "Refund everything I bought."],
+)
+def test_asking_for_every_item_still_counts(said: str) -> None:
+    assert unrequested(BOTH, _talk(said)) == []
+
+
+def test_an_order_id_must_match_whole() -> None:
+    assert unrequested(BOTH, _talk("Please refund order ORD-128-12.")) == ["stapler", "highlighter"]

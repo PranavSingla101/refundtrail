@@ -583,7 +583,9 @@ def test_unsigned_v1_tools_still_accept_any_user(tools: dict[str, BaseTool]) -> 
 # ------------------------------------------------------------------ username spelling (T-062)
 
 
-@pytest.mark.parametrize("typed", ["user126", "USER126", "User 126", "user-126", " user_126 "])
+@pytest.mark.parametrize(
+    "typed", ["user126", "USER126", "User 126", "user-126", " user_126 ", "user.126"]
+)
 def test_usual_spellings_reach_the_account(tools: dict[str, BaseTool], typed: str) -> None:
     assert "orders" in tools["get_user_purchase_history"].invoke({"user": typed})
     q = quote(tools, typed, "backpack")
@@ -592,7 +594,7 @@ def test_usual_spellings_reach_the_account(tools: dict[str, BaseTool], typed: st
     assert (t.username, t.net_cents) == ("user126", 4500)
 
 
-@pytest.mark.parametrize("typed", ["user1266", "126", "user", "", "user.126", "xuser126"])
+@pytest.mark.parametrize("typed", ["user1266", "126", "user", "", "xuser126"])
 def test_other_names_stay_unknown(tools: dict[str, BaseTool], typed: str) -> None:
     assert account_name(typed) == typed
     assert tools["get_user_purchase_history"].invoke({"user": typed}) == NO_USER

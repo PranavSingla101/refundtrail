@@ -78,7 +78,9 @@ WRONG_SIGNED_IN_USER = (
 
 
 def _spelling(username: str) -> str:
-    return re.sub(r"[\s_-]+", "", username).casefold()
+    # The same separators the username check accepts (username_check._GAP), so a name that passes
+    # the check also finds its account (M3 review, T-063).
+    return re.sub(r"[\s_.@-]+", "", username).casefold()
 
 
 def account_name(user: str) -> str:
