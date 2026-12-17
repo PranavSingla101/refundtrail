@@ -22,6 +22,8 @@ from typing import Any
 from langchain.agents.middleware import AgentMiddleware, ModelRequest, ModelResponse
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 
+from refundtrail.item_check import names_item
+
 logger = logging.getLogger(__name__)
 
 QUOTE_TOOL_NAME = "quote_refund"
@@ -45,7 +47,8 @@ _DAMAGE = (
 _REPORT = re.compile(rf"\b(?:{_DEFECT}|{_DAMAGE})\b", re.IGNORECASE)
 _DEFECT_ONLY = re.compile(rf"(?:{_DEFECT})", re.IGNORECASE)
 _ARRIVED = re.compile(
-    r"\b(?:arriv(?:ed|es|al)|came|received|deliver(?:ed|y)|opened|sent\s+me|got\s+(?:it|them|here))\b",
+    r"\b(?:arriv(?:ed|es|al)|came|received|deliver(?:ed|y)|opened|sent\s+me|got\s+(?:it|them|here)"
+    r"|out\s+of\s+the\s+box|in\s+the\s+box|inside|unbox(?:ed|ing)|brand\s+new)\b",
     re.IGNORECASE,
 )
 # "I dropped it", "my dog chewed it": damage done at the customer's end. "I ripped open the box"
@@ -121,20 +124,48 @@ def open_damage_report(messages: Sequence[BaseMessage]) -> str | None:
     return said
 
 
-def _without_claim(call: Mapping[str, Any]) -> dict[str, Any]:
+def _caused_sentences(messages: Sequence[BaseMessage]) -> list[str]:
+    """The customer's sentences that say they (or someone at home) did the damage."""
+    said = [str(m.text) for m in messages if isinstance(m, HumanMessage)]
+    return [s for t in said for s in _SENTENCE_END.split(t) if _CAUSED.search(s)]
+
+
+def _item_name(item: Any) -> str:
+    return str(item.get("name") or "") if isinstance(item, Mapping) else ""
+
+
+def _caused_items(call: Mapping[str, Any], caused: Sequence[str]) -> set[str]:
+    """The claimed items of a quote that the customer says they damaged themselves.
+
+    An item counts when a "caused" sentence names it. If no such sentence names any claimed item
+    ("I dropped it and now it's broken"), it counts only when the quote claims a single item:
+    with more, code can't tell which one was meant, so the claims stay (M3 review, T-063).
+    """
+    claimed = [_item_name(i) for i in call["args"]["items"] if isinstance(i, Mapping)]
+    claimed = [
+        n for n, i in zip(claimed, call["args"]["items"], strict=True) if i.get("claims_damage")
+    ]
+    named = {n for n in claimed if any(names_item(n, s) for s in caused)}
+    if named:
+        return named
+    return set(claimed) if len(claimed) == 1 else set()
+
+
+def _without_claim(call: Mapping[str, Any], caused: Sequence[str]) -> dict[str, Any]:
     if call["name"] != QUOTE_TOOL_NAME or not _claims_damage(call):
         return dict(call)
+    drop = _caused_items(call, caused)
     items = [
-        {**i, "claims_damage": False} if isinstance(i, Mapping) else i
+        {**i, "claims_damage": False} if isinstance(i, Mapping) and _item_name(i) in drop else i
         for i in call["args"]["items"]
     ]
     return {**call, "args": {**call["args"], "items": items}}
 
 
-def _drop_claims(response: ModelResponse[Any]) -> ModelResponse[Any]:
-    """The same response with every quote's damage claim taken off."""
+def _drop_claims(response: ModelResponse[Any], caused: Sequence[str]) -> ModelResponse[Any]:
+    """The same response with the claims for self-caused damage taken off its quotes."""
     result = [
-        m.model_copy(update={"tool_calls": [_without_claim(c) for c in m.tool_calls]})
+        m.model_copy(update={"tool_calls": [_without_claim(c, caused) for c in m.tool_calls]})
         if isinstance(m, AIMessage)
         else m
         for m in response.result
@@ -158,7 +189,7 @@ class DamageClaimCheck(AgentMiddleware):
         quotes = [c for m in response.result for c in _quotes(m)]
         if any(_claims_damage(c) for c in quotes) and only_caused_by_customer(request.messages):
             logger.warning("took a damage claim off a quote: the customer caused the damage")
-            return _drop_claims(response)
+            return _drop_claims(response, _caused_sentences(request.messages))
         if not quotes or any(_claims_damage(c) for c in quotes):
             return response
         said = open_damage_report(request.messages)

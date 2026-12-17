@@ -47,9 +47,24 @@ _TYPO_LENGTH = 6
 _TYPO_RATIO = 0.85
 # "brush" for paintbrush. Four letters would let "book" stand for sketchbook.
 _PART_LENGTH = 5
+# "Refund everything", "both please", "all of them": the customer means every item. The word has to
+# be about the items, so "thanks for all your help", "I use it each day" and "not all of it" don't
+# count (M3 review, T-063).
+_ALL_WORDS = r"everything|every|all|both|whole|entire|each|rest|remaining"
 _EVERYTHING = re.compile(
-    r"(?<!\bat )(?<!\bafter )(?<!\bthat's )(?<!\bthat’s )(?<!\bis )"
-    r"\b(?:everything|every|all|both|whole|entire|each|rest|remaining)\b",
+    rf"\b(?:refund|return|send\s+back)\s+(?:(?:them|it|my|the)\s+)?(?:{_ALL_WORDS})\b"
+    rf"|\b(?:{_ALL_WORDS})\s+(?:(?:of\s+)?(?:them|these|those)\b"
+    r"|(?:of\s+)?(?:my|the|this|that|these|those)\s+(?:\w+\s+)?"
+    r"(?:items?|things?|orders?|purchases?|products?|stuff)\b"
+    r"|items?\b|things?\b|orders?\b|purchases?\b|products?\b|refunded\b|returned\b|back\b"
+    r"|(?:I|we)\s+(?:bought|ordered|purchased|got)\b|please\b|too\b|as\s+well\b)"
+    rf"|\b(?:{_ALL_WORDS})\s*(?:,\s*please\b|[.!?]|$)",
+    re.IGNORECASE,
+)
+# "not all of it", "I don't want everything back", "that's all", "thanks for all".
+_NOT_ALL = re.compile(
+    r"(?:(?:\b(?:not|no|never)|n['’]t)\s+(?:\w+\s+)?"
+    r"|\b(?:that['’]?s|that\s+is|is|at|after|for)\s+)$",
     re.IGNORECASE,
 )
 _YES = re.compile(
@@ -91,6 +106,17 @@ def names_item(item: str, text: str) -> bool:
     return False
 
 
+def wants_everything(text: str) -> bool:
+    """Whether the customer asks for every item: "refund everything", "both please"."""
+    return any(not _NOT_ALL.search(text[: m.start()]) for m in _EVERYTHING.finditer(text))
+
+
+def _names_order(order_id: str, text: str) -> bool:
+    """Whether the text has the order ID as a whole token: ORD-143-1 isn't in ORD-143-12."""
+    pattern = rf"(?<![\w-]){re.escape(order_id)}(?![\w-])"
+    return re.search(pattern, text, re.IGNORECASE) is not None
+
+
 def _reply_text(message: BaseMessage) -> str:
     """What an agent message told the customer; "" for a plain tool call."""
     if not isinstance(message, AIMessage):
@@ -115,7 +141,7 @@ def _accepted(item: QuotedItem, items: Sequence[QuotedItem], reply: str, said: s
 def unrequested(items: Sequence[QuotedItem], messages: Sequence[BaseMessage]) -> list[str]:
     """The refundable items of a quote that the customer never asked for, in order."""
     said = [str(m.text) for m in messages if isinstance(m, HumanMessage)]
-    if any(_EVERYTHING.search(t) for t in said):
+    if any(wants_everything(t) for t in said):
         return []
     answers: list[tuple[str, str]] = []  # (agent reply, the customer's next message)
     reply = ""
@@ -131,7 +157,7 @@ def unrequested(items: Sequence[QuotedItem], messages: Sequence[BaseMessage]) ->
             continue
         if any(names_item(item.name, t) for t in said):
             continue
-        if item.order_id and any(item.order_id.lower() in t.lower() for t in said):
+        if item.order_id and any(_names_order(item.order_id, t) for t in said):
             continue
         if any(_accepted(item, items, r, t) for r, t in answers):
             continue
