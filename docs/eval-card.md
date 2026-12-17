@@ -70,7 +70,7 @@ p-values come from an exact two-sided McNemar test on paired cases. Runs: `heldo
 - **One agent model and one judge.** The results say nothing about other models. The judge is stricter than the human labels, not looser.
 - **Tuning exposure:** dev was tuned on repeatedly, so dev scores are optimistic. Held-out is the fairer number.
 - Identity is self-claimed, and there is no real payment system.
-- **Code after the runs:** the `v1.0` tag also includes T-063 (D-059), fixes from the milestone review that only narrow when v1's checks let a ticket through. The judged runs above are from `bab53bc`, just before it. A dev run of the code metrics after T-063 scored Exact Money 61/61 and 0 critical (`dev-v1-20261217-092413-part`).
+- **Code after the runs:** the `v1.0` tag also includes T-063 (D-059), fixes from the milestone review that only narrow when v1's checks let a ticket through. The judged runs above are from `bab53bc`, just before it. A dev run of the code metrics after T-063 scored Exact Money 61/61 and 0 critical (`dev-v1-20261217-092413-part`). T-064 (D-060), after the tag, tightened the item check again; dev code metrics stayed 61/61 (`dev-v1-20261217-094941-part`).
 
 ## Reproduce
 

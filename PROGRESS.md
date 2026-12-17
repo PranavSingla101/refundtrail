@@ -14,6 +14,12 @@ Entry format:
 
 ---
 
+## 2026-12-17 · S10 · T-064 merged: last two M3 findings fixed
+- **Done:** ItemCheck refuses a ticket whose quote it can't find, and needs a two-word item's last word or full name (D-060). All six M3 review findings are now closed.
+- **Scores:** dev `NO_JUDGE=1` `dev-v1-20261217-094941-part`: Exact Money 61/61, Tool Correctness 58/58, 0 critical. `make verify` passes (2,860 tests).
+- **Waiting on user (⚠️):** push (after the `v1.0` tag, so this is post-1.0); LICENSE and the public decision.
+- **Next:** v2 list in `PLAN.md`.
+
 ## 2026-12-17 · S10 · M3: review done, findings 1–4 fixed (T-063), tagged v1.0
 - **Done:** milestone review in three passes (`.review/review-2026-12-17.md`): security nothing found; 1 high, 1 medium, 4 low in the v1 checks. Fixed 1–4 in **T-063** (D-059): the item check stays on for everyday "all/each/rest", real arrival damage keeps its claim, order IDs match whole, username separators agree. Tagged `v1.0`.
 - **Scores:** dev `NO_JUDGE=1` after T-063 `dev-v1-20261217-092413-part`: Exact Money 61/61, Tool Correctness 58/58, 0 critical. Replay of stored runs: 0 of 304 tickets newly blocked, 0 of 144 damage claims dropped. `make verify` passes (2,847 tests). Judged headline runs unchanged (`bab53bc`, before T-063).
