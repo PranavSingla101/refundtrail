@@ -1,27 +1,28 @@
 # RefundTrail: resume bullets
 
-As of 2026-12-10. Every number below was checked against the repo; update it when the numbers change.
+As of 2026-12-17. Every number below was checked against the repo; update it when the numbers change.
 
-* Built RefundTrail, a local tool-using refund agent that checks orders, applies store policies, calculates refund amounts, and issues refund tickets using LangChain, LangGraph, and a local Qwen 3.6 model.
-* Created an evaluation framework with seven DeepEval metrics, an independent code-based checker for exact refund amounts, and 2,515 deterministic tests to evaluate agent decisions, tool use, and policy compliance.
-* Developed 164 reproducible test cases covering normal requests, held-out scenarios, and adversarial attacks such as prompt injection, impersonation, fake damage claims, date manipulation, and social engineering.
-* Moved refund rules from the prompt into a deterministic policy engine, reducing critical refund errors on the development set from 4 of 61 cases to 0; the policy engine matched the independent checker in all 1,533 comparisons.
+* Built RefundTrail, a local tool-using refund agent (LangChain, LangGraph, Qwen 3.6 on Ollama) that looks up orders, applies a store's refund policy, and issues refund tickets behind a human-approval step.
+* Built an evaluation framework with seven DeepEval metrics plus a code oracle that checks every refund to the cent, severity-weighted errors, paired McNemar comparison and pass^k, and validated the LLM judge against 30 human labels (Cohen's κ 0.71, no false passes).
+* Created 164 reproducible test cases (dev, held-out, and 40 adversarial cases across 10 attack types such as prompt injection, impersonation, fake damage claims and date manipulation), plus 10 multi-turn conversations and 2,833 deterministic tests.
+* Moved refund rules from the prompt into a deterministic policy engine and code guardrails, cutting critical refund errors on an untouched held-out set from 13% (8 of 63) to 0% and on the attack set from 22% to 2%; exact-refund accuracy on held-out rose from 78% to 98% (p < 0.001).
 
 ## Where each number comes from
 
 | Claim | Evidence |
 |---|---|
 | Seven DeepEval metrics | `evals/metrics/trace.py` (Task Completion, Step Efficiency, Plan Quality, Plan Adherence), `evals/metrics/reference.py` (Tool Correctness, Argument Correctness, GEval answer correctness) |
-| Independent code-based checker | `evals/oracle.py` (oracle) and `evals/metrics/money.py` (Exact Money metric) |
-| 2,515 deterministic tests | `make test`: 2,515 passed, no LLM or network calls |
-| 164 test cases | `evals/datasets/`: dev 61 + held-out 63 + attack 40 (the 7-case video set is not counted) |
-| Attack types | `evals/datasets/attack.jsonl`: 10 attack types, 4 cases each |
-| 4 of 61 → 0 critical (dev) | `evals/results/compare-dev-v0-20261124-090859-vs-dev-v1-20261203-190448.md` |
-| 1,533 comparisons | `tests/test_policy_vs_oracle.py`: 65 dataset requests + 1,468 store-grid requests (1,534 tests including one coverage check) |
+| Code oracle | `evals/oracle.py` and `evals/metrics/money.py` (Exact Money); agrees with the policy engine on 1,533 requests (`tests/test_policy_vs_oracle.py`) |
+| κ 0.71, no false passes | `evals/calibration/report.md`: 26/30 agreement, κ 0.706, precision 100% |
+| 164 cases, 10 attack types | `evals/datasets/`: dev 61 + held-out 63 + attack 40 (10 types × 4); `multiturn_dev.jsonl` 10 |
+| 2,833 tests | `make test`: 2,833 passed, no LLM or network calls |
+| Held-out 13% → 0%, 78% → 98% | `evals/results/compare-heldout-v0-…-20261217-010912-vs-heldout-v1-20261216-233453.md` |
+| Attack 22% → 2% | `evals/results/compare-attack-v0-…-223029-vs-attack-v1-20261217-004325.md` |
 
 ## Be ready to explain
 
-- The 4 → 0 result is on the development set only, from one run per case. v1 has not been run on held-out or attack yet.
-- On the same dev run, v1's exact-money pass rate fell from 89% to 75%. In 13 of the 15 failures, the agent asked for confirmation instead of issuing the ticket.
-- 1,534 of the 2,515 tests are the engine-vs-oracle cross-check.
-- The attack cases were drafted with an LLM, then curated.
+- One run per case. Dev Exact Money was 61/61 in several runs and 60/61 in the final one (the model asked "shall I proceed?" instead of issuing the ticket).
+- Task Completion stays flat or falls, because it counts correct refusals as failures (D-038). That's a metric limit, not a regression.
+- v0's held-out answers were judged again with the current rubric before comparing (D-045).
+- Of the 30 human labels, 24 were drafted by AI and approved by the user.
+- The attack cases were drafted with an LLM, then curated. Dev was tuned on; held-out and attack were not.

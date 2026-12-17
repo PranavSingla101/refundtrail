@@ -25,7 +25,7 @@ NO_JUDGE_ARG    := $(if $(filter-out 0 false no,$(NO_JUDGE)),--no-judge,)
 # Fail with a friendly message when a target's code hasn't been built yet.
 need = @test -e $(1) || { echo "⏳ $(1) doesn't exist yet. It's built in card $(2) (see PLAN.md)."; exit 1; }
 
-.PHONY: help setup check-models lint format test verify eval-smoke eval eval-repeat eval-resume \
+.PHONY: help charts setup check-models lint format test verify eval-smoke eval eval-repeat eval-resume \
 	    eval-multiturn rescore-multiturn conversation-controls rescore compare calibrate-sheet calibrate-report task task-clean board review demo chat datasets
 
 help: ## List commands
@@ -83,6 +83,9 @@ eval-resume: ## Resume a run stopped by quota: RUN=<run_id>
 rescore: ## Re-score a stored run with another judge: RUN=<run_id> JUDGE=<model>
 	$(call need,evals/rescore.py,T-032)
 	scripts/with_lock.sh uv run python -m evals.rescore --run $(RUN) $(JUDGE_ARG)
+
+charts: ## Redraw the README results charts from the final runs (docs/img/*.svg)
+	uv run python scripts/make_charts.py
 
 compare: ## Compare two runs: A=<run_id> B=<run_id>
 	$(call need,evals/compare.py,T-033)

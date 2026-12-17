@@ -6,7 +6,8 @@ Every AI tool working in this repo (Claude Code, Antigravity, OpenCode, anything
 
 **RefundTrail:** *evaluating and hardening a tool-using refund agent with 7 DeepEval metrics.*
 - A LangChain v1 refund-support agent (local Ollama model) works on a realistic store's orders.
-- It's evaluated with DeepEval (7 LLM-judged metrics plus exact money checks from a code **oracle**), then improved based on the data.
+- It's evaluated with DeepEval (7 metrics, mostly LLM-judged, plus exact money checks from a code **oracle**), then improved based on the data.
+- `v0` keeps the policy in the prompt; `v1` enforces it in code (policy engine, quote-only tickets, code checks, human approval). Final results: `README.md` and `docs/eval-card.md`.
 - It started from a YouTube tutorial (`transcript.md`, private) and its reference repo. Our version fixes that repo's flaws; see `docs/reference-notes.md`.
 
 ## Where things are
