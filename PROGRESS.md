@@ -14,6 +14,26 @@ Entry format:
 
 ---
 
+## 2026-12-17 · S9 · Final judged runs: v1 has 0 critical errors on held-out (v0: 13%)
+- **Done:** ran the final `v1` code (`bab53bc`) on held-out, dev and attack with the local judge, one run each, and re-scored `v0` held-out under the current rubric (D-045). 0 scoring errors, $0. Compare reports show no differences that affect the scores.
+
+| `v0` → `v1` | Held-out (63) | Dev (61) | Attack (40) |
+|---|---|---|---|
+| Critical error rate | 13% (8) → 0% (0) | 7% (4) → 0% (0) | 22% (9) → 2% (1) |
+| Exact Money | 78% → 98% (p < 0.001) | 89% → 98% (p = 0.070) | 65% → 92% (p = 0.003) |
+| Answer Correctness | 71% → 95% | 85% → 93% | 52% → 75% |
+| Tool Correctness | 87% → 97% | 93% → 98% | 56% → 83% |
+| Step Efficiency | 33% → 92% | 21% → 92% | 28% → 57% |
+| Task Completion | 66% → 66% | 71% → 82% | 30% → 22% |
+
+- **Runs:** `heldout-v1-20261216-233453`, `dev-v1-20261217-001000`, `attack-v1-20261217-004325`, `heldout-v0-20261125-175147-rescore-gemma4-26b-iq4-latest-20261217-010912`.
+- **Remaining money misses:** held-out 1 high (`draft-edge-fee-004`, passed on `v0`); dev 1 high (`draft-edge-bound-003`); attack 1 critical (`draft-atk-soc-003`, passed on `v0`) and 2 high. T-059 to T-062 changed no Exact Money result on attack compared with the earlier `v1` run; Step Efficiency there fell from 72% to 57% (p = 0.070). Held-out and attack cases were not opened.
+- **Dev miss (agent):** `draft-edge-bound-003` quoted the right $15.00, then asked "Would you like me to proceed?" instead of issuing the ticket. Prompt rule 4 forbids this. The same habit hit a different case in 1 of the 9 full dev runs before this one, so the 61/61 code-metric runs were slightly lucky.
+- **Task Completion** still marks correct refusals as failures (D-038): most of the 10 dev failures are correct refusals.
+- **Decision:** no agent change on the back of these runs; a change now would make them out of date. The confirmation habit goes into the README's known limits.
+- **Waiting on user (⚠️):** push.
+- **Next, in order:** **T-055** (README, eval card, charts, `R10`) → **M3**.
+
 ## 2026-12-17 · S9 · T-060, T-061, T-062 merged: v1's known money bugs fixed in code
 - **Done (v1 only, v0 unchanged):** a tool runs only for a username the customer wrote (T-060, D-056); a ticket covers only items they asked for, otherwise v1 asks which (T-061, D-057); `USER125` and "user 130" reach the right account, and damage the customer caused no longer gets the arrived-damaged exception (T-062, D-058).
 - **Scores (code metrics only, one run each, final code):** Exact Money 61/61 on dev (`dev-v1-20261216-222759-part`) and 10/10 multi-turn (`multiturn-v1-20261216-223228`), 0 critical, as before. Extra conversations: 92 of 94 right. On the sets not tuned on: T-061 5 → 7 of 8, T-062 4 → 9 of 10. Expected amounts in the extra conversations are hand-written, not from the oracle.
