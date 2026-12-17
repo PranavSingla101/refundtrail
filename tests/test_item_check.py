@@ -268,3 +268,49 @@ def test_asking_for_every_item_still_counts(said: str) -> None:
 
 def test_an_order_id_must_match_whole() -> None:
     assert unrequested(BOTH, _talk("Please refund order ORD-128-12.")) == ["stapler", "highlighter"]
+
+
+# ------------------------------------------------------------------ M3 review (T-064)
+
+
+@pytest.mark.parametrize(
+    ("item", "text"),
+    [
+        ("desk_lamp", "It's on my desk."),
+        ("gift_card", "It was a gift."),
+        ("usb_drive", "the usb"),
+        ("water_bottle", "I drink a lot of water."),
+        ("lunch_box", "I had lunch."),
+    ],
+)
+def test_the_first_word_of_a_two_word_name_is_not_the_item(item: str, text: str) -> None:
+    assert not names_item(item, text)
+
+
+@pytest.mark.parametrize(
+    ("item", "text"),
+    [
+        ("desk_lamp", "my desk lamp"),
+        ("gift_card", "the gift card"),
+        ("usb_drive", "the usb drive"),
+        ("water_bottle", "the bottle"),
+        ("lunch_box", "my lunchbox"),
+        ("t_shirt", "the shirt"),
+    ],
+)
+def test_the_last_word_or_whole_name_still_counts(item: str, text: str) -> None:
+    assert names_item(item, text)
+
+
+def test_a_ticket_for_a_quote_that_does_not_exist_is_stopped() -> None:
+    """Fail closed: with no quote to check against, the ticket doesn't reach staff."""
+    script = [_ai(_ticket(7)), _ai(_ticket(7))]
+    cents, asked, reply, model = _run(script, "I'm user128. Refund my stapler.")
+    assert (cents, asked) == ([], 0)
+    assert "matches no quote" in model.seen[1][-1].content
+    assert reply == "I haven't issued a refund for this yet. Which item would you like refunded?"
+
+
+def test_after_the_correction_a_real_quote_goes_through() -> None:
+    script = [_ai(_ticket(7)), _ai(_quote(1, "stapler")), _ai(_ticket(1)), AIMessage("done")]
+    assert _run(script, "I'm user128. Refund my stapler.")[:2] == ([1100], 1)
