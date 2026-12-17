@@ -14,6 +14,13 @@ Entry format:
 
 ---
 
+## 2026-12-17 · S10 · T-055 merged: README, eval card and results charts
+- **Done:** `README.md` (headline v0 → v1 table, two charts, Mermaid diagrams, findings, limits, quick start), `docs/eval-card.md`, `make charts` (SVGs drawn from the committed final runs and checked against each `summary.md`). R10 done: `docs/resume-bullets.md` uses the final numbers; AGENTS.md summary updated. No agent, metric or run changes.
+- **Scores:** unchanged from the final runs below. `make verify` passes (2,833 tests).
+- **Open issues:** charts and Mermaid not yet seen rendered on GitHub; no demo GIF; no LICENSE.
+- **Waiting on user (⚠️):** push; record a demo GIF if wanted; at M3, whether to make the repo public.
+- **Next:** **M3** (`security-review` + `make review`, fixes, tag `v1.0`).
+
 ## 2026-12-17 · S9 · Final judged runs: v1 has 0 critical errors on held-out (v0: 13%)
 - **Done:** ran the final `v1` code (`bab53bc`) on held-out, dev and attack with the local judge, one run each, and re-scored `v0` held-out under the current rubric (D-045). 0 scoring errors, $0. Compare reports show no differences that affect the scores.
 
