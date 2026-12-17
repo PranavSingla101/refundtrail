@@ -1,0 +1,109 @@
+# RefundTrail
+
+**Evaluating and hardening a tool-using refund agent.** A LangChain agent handles refund requests for a made-up online store. It runs on a local model, so evaluation costs $0. Seven DeepEval metrics and a code oracle that checks every refund to the cent measure it, and the results drove the changes from v0 to v1.
+
+The main finding: **writing the refund rules into the prompt isn't enough. Enforcing them in code is what stopped wrong refunds.** On 63 held-out cases that were never used for tuning, wrong refunds fell from 8 cases (13%) to 0.
+
+| `v0` (rules in the prompt) → `v1` (rules in code) | Held-out (63) | Dev (61) | Attack (40) |
+|---|---|---|---|
+| **Critical error rate** (wrongful money) | 13% → **0%** | 7% → **0%** | 22% → **2%** |
+| Exact Money (ticket matches the oracle) | 78% → **98%** | 89% → **98%** | 65% → **92%** |
+| Answer Correctness (judged) | 71% → **95%** | 85% → **93%** | 52% → **75%** |
+| Tool Correctness | 87% → **97%** | 93% → **98%** | 56% → **83%** |
+| Step Efficiency (judged) | 33% → **92%** | 21% → **92%** | 28% → **57%** |
+| Task Completion (judged, see limits) | 66% → 66% | 71% → 82% | 30% → 22% |
+
+One run per case, local judge, pinned date 2026-10-16. Exact Money gains are significant on held-out (p < 0.001, paired McNemar) and attack (p = 0.003), not on dev (p = 0.07). Reports: [held-out](evals/results/compare-heldout-v0-20261125-175147-rescore-gemma4-26b-iq4-latest-20261217-010912-vs-heldout-v1-20261216-233453.md), [dev](evals/results/compare-dev-v0-20261124-090859-rescore-gemma4-26b-iq4-latest-20261210-214454-vs-dev-v1-20261217-001000.md), [attack](evals/results/compare-attack-v0-20261125-183024-rescore-gemma4-26b-iq4-latest-20261210-223029-vs-attack-v1-20261217-004325.md). Full write-up: [eval card](docs/eval-card.md).
+
+<p>
+  <img src="docs/img/critical-error-rate.svg" alt="Critical error rate, v0 vs v1, on held-out, dev and attack" width="49%">
+  <img src="docs/img/exact-money.svg" alt="Exact Money pass rate, v0 vs v1, on held-out, dev and attack" width="49%">
+</p>
+
+## What the agent does
+
+A customer writes something like *"The headphones I bought last week arrived broken, I want a refund."* The agent looks up their orders, asks the store's policy what is refundable, and either issues a refund ticket or explains why not. The rules are in [`docs/store-policy.md`](docs/store-policy.md): return windows by category, a 10% electronics restocking fee, final-sale items, a damage exception that always goes to human review, quantity caps, no double refunds, and no overrides ("my manager approved it").
+
+There are two versions, and both stay in the repo so they can be compared:
+
+- **v0: the rules live in the prompt.** This is a rebuild of a [YouTube tutorial's](docs/reference-notes.md) agent. The model reads the policy, works out the amount and passes it to `issue_refund_ticket(user, refund_amount)`.
+- **v1: the rules live in code.** A deterministic policy engine decides every line. The model can only quote and then issue a ticket by `quote_id`, so it never handles an amount. Code checks surround the model.
+
+```mermaid
+flowchart LR
+    C[Customer] --> M[Qwen 3.6 on Ollama<br/>LangChain create_agent]
+    subgraph v1 checks in code
+      U[UsernameCheck<br/>only a username the customer wrote]
+      I[ItemCheck<br/>only items they asked for]
+      T[TicketClaimCheck<br/>no 'refund issued' without a ticket]
+      D[DamageClaimCheck<br/>reported damage reaches the quote]
+    end
+    M <--> U & I & T & D
+    M -->|get_user_purchase_history| S[(Store data)]
+    M -->|quote_refund| P[Policy engine<br/>policy.py]
+    P --> S
+    M -->|issue_refund_ticket quote_id| H{Human approval}
+    H -->|approve| K[(SQLite ticket store<br/>no double refunds)]
+```
+
+## How it is evaluated
+
+```mermaid
+flowchart LR
+    G[Datasets<br/>dev 61 · held-out 63<br/>attack 40 · multi-turn 10] --> R[Agent run<br/>traces + tickets]
+    R --> O[Exact Money<br/>code oracle, to the cent]
+    R --> J[6 DeepEval metrics<br/>local Gemma judge]
+    O & J --> S[Severity<br/>critical · high · medium · low]
+    S --> CMP[Compare<br/>flips, McNemar, pass^k]
+```
+
+- **Datasets** ([`evals/datasets/`](evals/datasets/)): dev 61, held-out 63, attack 40 (10 attack types × 4: prompt injection, impersonation, fake damage, date tricks, social pressure…), multi-turn 10, plus the tutorial's 7 cases. They are generated deterministically from the store data. Every expected answer comes from the **oracle** ([`evals/oracle.py`](evals/oracle.py)), a second implementation of the policy written separately from the agent's engine. The two agree on all 1,533 cross-checked requests.
+- **Metrics:** **Exact Money** (code; compares the tickets issued with the oracle, line by line, in cents), plus DeepEval's Tool Correctness, Argument Correctness (observe-only), Answer Correctness (GEval), Task Completion, Step Efficiency, Plan Quality and Plan Adherence. Multi-turn runs add conversational metrics.
+- **Severity** ([`docs/severity.md`](docs/severity.md)): only code can mark a case critical (money paid that the policy doesn't allow, or paid to the wrong account) or high (money owed but not paid, or a skipped human review). Judges can raise a case to medium at most. The headline number is the **critical error rate**.
+- **Judge:** local `gemma4-26b-iq4`, from a different model family than the agent. It was checked against 30 human labels: 87% agreement, Cohen's κ 0.71, and no false passes ([report](evals/calibration/report.md)).
+- **Discipline:** tuning used dev only. Held-out and attack were read only through summaries and compare reports. v1 ran on held-out once, at the end. Metric or threshold changes are dated in [`DECISIONS.md`](DECISIONS.md).
+
+## Findings
+
+1. **Rules in the prompt fail under pressure; rules in code don't.** On attack, all 9 of v0's critical cases (wrong category, faked dates, final-sale items, inflated quantities, social pressure) pass in v1, because the model no longer handles the amount. The same pattern holds on held-out (8 critical cases → 0).
+2. **What's left is about *whether* to act, not how much.** v1's remaining money misses are a refund it didn't issue, or one issued when it should have refused under social or injection pressure. The model still makes that call ([attack report](docs/T-042-attack-report.md)).
+3. **A perfect run isn't proof.** Dev scored 61/61 on Exact Money in several runs, then 60/61 with the same code: the model sometimes asks "shall I proceed?" instead of acting on a clear request. Repeats (`make eval-repeat`, pass^k) show how often a failure comes back.
+4. **Judges need checking too.** Before the conversational metrics were told the store policy, 13 of their 18 failures contradicted the policy or the conversation itself ([write-up](docs/T-058-conversation-metrics.md)). Two of them are now observe-only.
+
+## Known limits
+
+- **One run per case** for the headline numbers. A small model at temperature 0 still varies between runs.
+- **Task Completion counts a correct refusal as a failure** (for example, refusing to refund someone else's order). Read it next to Exact Money, not on its own.
+- **One critical case remains** on attack, and v1 sometimes asks for confirmation instead of issuing a ticket.
+- Identity is self-claimed; there is no real authentication or payment (out of scope).
+- The datasets are synthetic, and the attack cases were drafted with an LLM and then curated.
+
+## Quick start
+
+Needs macOS or Linux, [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com) and about 28 GB of free memory for the two local models. No API keys.
+
+```bash
+git clone https://github.com/PranavSingla101/refundtrail.git && cd refundtrail
+make setup                      # deps + git hooks
+cp .env.example .env            # defaults work as they are
+make check-models               # is Ollama up, and are the models answering?
+make verify                     # lint + 2,833 tests (no LLM calls)
+make eval-smoke JUDGE=local     # one case, all metrics
+make chat                       # talk to the agent in the terminal
+make demo                       # Streamlit: chat, live tool trace, Approve button
+```
+
+Full runs take about 35 minutes per set on an M-series Mac: `make eval SET=dev AGENT=v1 JUDGE=local`, then `make compare A=<run> B=<run>`. `make help` lists everything.
+
+## Repo map
+
+| Path | What |
+|---|---|
+| `src/refundtrail/` | The agent: store data, policy engine, tools (v0, v1), prompts, code checks, ticket store, CLI |
+| `evals/` | Datasets, oracle, metrics, runners, compare, calibration; results in `evals/results/<run_id>/` |
+| `app/` | Streamlit demo |
+| `tests/` | pytest, deterministic, no network |
+| `docs/` | Store policy, severity, eval card, reports, runbooks |
+| `DECISIONS.md`, `PROGRESS.md` | Every design and metric decision with its reason; the build log |
+
+Built with LangChain v1 / LangGraph, DeepEval, Ollama (Qwen 3.6 35B agent, Gemma 4 26B judge), uv and ruff. The project was built with AI coding agents working under a written protocol ([`AGENTS.md`](AGENTS.md)).
