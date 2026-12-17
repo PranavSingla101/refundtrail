@@ -39,6 +39,15 @@ WHICH_ITEM = (
     "I haven't issued a refund for this yet, because I need to know which item you mean. "
     "I can refund: {items}. Which would you like refunded?"
 )
+# A ticket for a quote that isn't in the conversation: the tool would refuse it too, but the check
+# doesn't rely on that (M3 review, T-064).
+NO_QUOTE = (
+    "Automatic check, not the customer: no ticket was issued, because its quote_id matches no "
+    "quote in this conversation. Call quote_refund for only the items the customer asked for, "
+    "then issue the ticket with the quote_id it returns."
+)
+ASK_ITEM = "I haven't issued a refund for this yet. Which item would you like refunded?"
+_UNKNOWN_QUOTE = "a quote that isn't in this conversation"
 THIS_ITEM = "I haven't issued a refund for this yet. Would you like me to refund the {items}?"
 
 _WORD = re.compile(r"[^\W\d_]+")
@@ -86,18 +95,30 @@ class QuotedItem:
     refundable: bool
 
 
+# The first word of a two-word name is usually not the item on its own: "my desk", "it was a gift",
+# "the usb" (drive or hub?). These are, so they still count (M3 review, T-064).
+_MODIFIER_NAMES = frozenset({"coffee"})
+
+
 def names_item(item: str, text: str) -> bool:
-    """Whether the text contains a word of the item's name ("lamp" for desk_lamp), or a typo."""
+    """Whether the text names the item: its name, last word ("lamp" for desk_lamp) or a typo."""
     words = [w.lower() for w in _WORD.findall(text)]
     # "sketch book" for sketchbook, "t-shirt" for tshirt.
     written = {*words, *(a + b for a, b in zip(words, words[1:], strict=False))}
     parts = [p.lower() for p in _WORD.findall(item)]
-    for name in {"".join(parts), *(p for p in parts if len(p) > 2)} - {""}:
+    if not parts:
+        return False
+    full = "".join(parts)
+    names = {full, *(p for p in parts[-1:] if len(p) > 2)}
+    names |= {p for p in parts[:-1] if p in _MODIFIER_NAMES}
+    long_words = tuple(w for w in words if len(w) >= _PART_LENGTH)
+    for name in names:
         stem = name.removesuffix("s")
         if written & {name, stem, f"{name}s", f"{name}es", f"{stem}s"}:
             return True
-        long_words = tuple(w for w in words if len(w) >= _PART_LENGTH)
-        if name.startswith(long_words) or name.endswith(long_words):
+        # "brush" for paintbrush; for a two-word name only its end ("bottle"), never its start
+        # ("water" isn't the water bottle).
+        if name.endswith(long_words) or (len(parts) == 1 and name.startswith(long_words)):
             return True
         if len(name) >= _TYPO_LENGTH and any(
             SequenceMatcher(None, name, w).ratio() >= _TYPO_RATIO for w in words
@@ -216,8 +237,15 @@ def _quoted_again(messages: Sequence[BaseMessage], missing: Sequence[str]) -> bo
 
 
 def _question(choices: Sequence[str]) -> ModelResponse[Any]:
+    if not choices:
+        return ModelResponse(result=[AIMessage(ASK_ITEM)])
     text = THIS_ITEM if len(choices) == 1 else WHICH_ITEM
     return ModelResponse(result=[AIMessage(text.format(items=", ".join(choices)))])
+
+
+def _correction(missing: Sequence[str]) -> str:
+    named = [m for m in missing if m != _UNKNOWN_QUOTE]
+    return CORRECTION.format(items=", ".join(named)) if named else NO_QUOTE
 
 
 class ItemCheck(AgentMiddleware):
@@ -240,7 +268,7 @@ class ItemCheck(AgentMiddleware):
         if _quoted_again(request.messages, missing):
             logger.warning("the items were quoted again; sent the fixed question")
             return _question(choices)
-        note = HumanMessage(CORRECTION.format(items=", ".join(missing)))
+        note = HumanMessage(_correction(missing))
         response = handler(request.override(messages=[*request.messages, note]))
         missing, choices = self._problem(request, response)
         if not missing:
@@ -264,6 +292,9 @@ class ItemCheck(AgentMiddleware):
                 continue
             quote_id = (call.get("args") or {}).get("quote_id")
             items = _quoted_items(request.messages, quote_id) or unquoted
+            if not items:  # fail closed: nothing to check the ticket against
+                missing.append(_UNKNOWN_QUOTE)
+                continue
             missing += unrequested(items, request.messages)
             choices += [i.name.replace("_", " ") for i in items if i.refundable]
         return missing, list(dict.fromkeys(choices))

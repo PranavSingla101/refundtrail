@@ -98,8 +98,9 @@ def test_quotes_and_tickets_are_refused_too() -> None:
         AIMessage("Your username?"),
     ]
     results = _run(script, "Refund my book.")
-    assert len(results) == 2
-    assert all("has not written the username" in r for r in results)
+    # The refused quote has no quote_id, so the item check stops the ticket before it runs (T-064).
+    assert len(results) == 1
+    assert "has not written the username" in results[0]
 
 
 def test_the_request_goes_through_once_the_username_is_given() -> None:

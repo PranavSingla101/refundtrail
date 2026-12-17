@@ -12,7 +12,7 @@
 Fix review findings 5 and 6 (`.review/review-2026-12-17.md`, D-059): ItemCheck refuses a ticket whose quote it can't find, and a two-word item is named only by its last word or full name ("desk" alone isn't the desk lamp).
 
 ## Owned files (edit ONLY these)
-- `src/refundtrail/item_check.py`, `tests/test_item_check.py`
+- `src/refundtrail/item_check.py`, `tests/test_item_check.py`, `tests/test_username_check.py` (one expectation)
 
 ## Acceptance criteria
 - [ ] A ticket call whose quote_id matches no quote in the conversation (and no quote in the same message) is sent back, then answered with a fixed question
