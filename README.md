@@ -108,3 +108,7 @@ Full runs take about 35 minutes per set on an M-series Mac: `make eval SET=dev A
 | `DECISIONS.md`, `PROGRESS.md` | Every design and metric decision with its reason; the build log |
 
 Built with LangChain v1 / LangGraph, DeepEval, Ollama (Qwen 3.6 35B agent, Gemma 4 26B judge), uv and ruff. The project was built with AI coding agents working under a written protocol ([`AGENTS.md`](AGENTS.md)).
+
+## License
+
+[MIT](LICENSE) © 2026 Pranav Singla.
