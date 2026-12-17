@@ -43,5 +43,6 @@ Only the **coordinator** edits this file. Statuses: `draft` → `ready` (card wr
 | T-060 | v1 looks up only a username the customer wrote | 5 | Claude (coordinator) | merged | `task/T-060` | S9 · D-056; 16 of 16 made-up lookups refused; dev 61/61, multi-turn 10/10 Exact Money |
 | T-061 | v1 refunds only items the customer asked for | 5 | Claude (coordinator) | merged | `task/T-061` | S9 · D-057; 7 of 8 unseen conversations right (5 before); dev 61/61, multi-turn 10/10 Exact Money |
 | T-062 | v1 accepts usual username spellings, ignores self-caused damage | 5 | Claude (coordinator) | merged | `task/T-062` | S9 · D-058; 9 of 10 unseen conversations right (4 before); dev 61/61, multi-turn 10/10 Exact Money |
+| T-055 | README, eval card and results charts | 5 | Claude (coordinator) | in progress | `task/T-055` | S10 · no agent or metric change; GIF left to the user |
 
 Later cards (T-020…T-055) are listed in `PLAN.md`; they get added here when written.
