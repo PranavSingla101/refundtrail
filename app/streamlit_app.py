@@ -23,7 +23,7 @@ from app.demo_core import (  # noqa: E402
     summarize_ticket,
 )
 from refundtrail import clock  # noqa: E402
-from refundtrail.config import get_settings  # noqa: E402
+from refundtrail.config import get_settings, model_name  # noqa: E402
 from refundtrail.ticket_store import store_from_settings  # noqa: E402
 
 VERSION_LABELS: dict[str, str] = {
@@ -241,7 +241,7 @@ def main() -> None:
     st.title("RefundTrail — Refund Agent Demo")
     st.caption(
         f"Agent: `{VERSION_LABELS[session.version]}` · "
-        f"Model: `{settings.agent_model}` · "
+        f"Model: {model_name(settings.agent_model)} · "
         f"Pinned date: `{clock.today().isoformat()}`"
     )
 

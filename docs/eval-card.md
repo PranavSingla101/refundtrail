@@ -5,7 +5,7 @@ What was measured, how, and what the numbers do and don't show. The format follo
 ## System under test
 
 - **Task:** answer refund requests for a synthetic online store, and issue refund tickets exactly as [`store-policy.md`](store-policy.md) allows.
-- **Agent:** LangChain v1 `create_agent` on `qwen3.6-35b-iq3:latest` (local Ollama; temperature 0, seed 7, `num_ctx` 16384, thinking off). Details in [`models.md`](models.md).
+- **Agent:** LangChain v1 `create_agent` on Qwen3.6-35B-A3B UD-IQ3_S (Unsloth GGUF, llama.cpp via Ollama, tag `qwen3.6-35b-iq3:latest`; temperature 0, seed 7, `num_ctx` 16384, thinking off). Details in [`models.md`](models.md).
 - **v0** (baseline): the policy is in the prompt, and the model passes the refund amount to the ticket tool.
 - **v1** (tested here): a code policy engine decides every line, tickets are issued by `quote_id` only, and there are four code checks (username, item, ticket claim, damage claim), human approval before a ticket (auto-approved in evals) and a SQLite ticket store that blocks double refunds.
 
@@ -39,7 +39,7 @@ What was measured, how, and what the numbers do and don't show. The format follo
 
 ## Judge
 
-- `gemma4-26b-iq4:latest`, local, temperature 0. It is a different model family from the agent, and runs cost $0.
+- Gemma-4-26B-A4B-it UD-IQ4_XS (Unsloth GGUF, llama.cpp via Ollama, tag `gemma4-26b-iq4:latest`), temperature 0. It is a different model family from the agent, and runs cost $0.
 - **Calibration:** on 30 dev cases labelled without seeing the judge's verdicts (6 by the user, where the judge agreed on 4; 24 drafted by AI and approved by the user, so not independent human labels), Answer Correctness agreed on 26 of 30, Cohen's κ 0.706, with 0 false passes. All 4 disagreements were the judge failing a case the human passed ([report](../evals/calibration/report.md)).
 - v0's stored answers were judged again with the current rubric (D-045) before comparing, so both versions were scored the same way.
 

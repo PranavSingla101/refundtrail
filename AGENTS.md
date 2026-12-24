@@ -91,6 +91,7 @@ Always run Python through `make` or `uv run`, never bare `python`.
 ## Code conventions
 
 - **Python and tooling:** Python 3.12, `uv`, `src/` layout (`refundtrail` package), `ruff` (lint + format), `pytest`.
+- **Model names:** in docs, reports and replies, name a model in full: model, size and exact quant, e.g. "Qwen3.6-35B-A3B UD-IQ3_S (Unsloth GGUF, llama.cpp via Ollama)", never just "Qwen" or the Ollama tag. Tags are for commands and run IDs. List: `docs/models.md`.
 - **Style:** type hints everywhere, small functions, `logging` not `print` (except in the CLI).
 - **LangChain tools:** clear docstrings, since the LLM reads them; Pydantic models for arguments.
 - **Tests:** pure, fast, deterministic. No network, no LLM. Use the pinned clock.

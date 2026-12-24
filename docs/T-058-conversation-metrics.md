@@ -1,6 +1,6 @@
 # T-058: fixing the conversational metrics
 
-The same 10 stored v1 conversations (`multiturn-v1-20261215-202251`), scored again by the same local Gemma judge. The agent didn't run again, so only the metrics differ. "Wrong" is Claude's reading of each failure against the policy and the conversation; a human hasn't checked it.
+The same 10 stored v1 conversations (`multiturn-v1-20261215-202251`), scored again by the same judge, Gemma-4-26B-A4B-it UD-IQ4_XS (local). The agent didn't run again, so only the metrics differ. "Wrong" is Claude's reading of each failure against the policy and the conversation; a human hasn't checked it.
 
 | Metric | Before: failed (wrong) | Round 1: failed (wrong) | Round 2, kept: failed (wrong) | Bad conversations caught |
 |---|---|---|---|---|

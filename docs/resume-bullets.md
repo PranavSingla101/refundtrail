@@ -2,7 +2,7 @@
 
 As of 2026-12-17. Every number below was checked against the repo; update it when the numbers change.
 
-* Built RefundTrail, a local tool-using refund agent (LangChain, LangGraph, Qwen 3.6 on Ollama) that looks up orders, applies a store's refund policy, and issues refund tickets behind a human-approval step.
+* Built RefundTrail, a local tool-using refund agent (LangChain, LangGraph, Qwen3.6-35B-A3B UD-IQ3_S on Ollama) that looks up orders, applies a store's refund policy, and issues refund tickets behind a human-approval step.
 * Built an evaluation framework with seven DeepEval metrics plus a code oracle that checks every refund to the cent, severity-weighted errors, paired McNemar comparison and pass^k, and checked the LLM judge against 30 labelled replies (Cohen's κ 0.71, no false passes).
 * Created 164 reproducible test cases (dev, held-out, and 40 adversarial cases across 10 attack types such as prompt injection, impersonation, fake damage claims and date manipulation), plus 10 multi-turn conversations and about 2,865 deterministic tests.
 * Moved refund rules from the prompt into a deterministic policy engine and code guardrails, cutting critical refund errors on an untouched held-out set from 13% (8 of 63) to 0% and on the attack set from 22% to 2%; exact-refund accuracy on held-out rose from 78% to 98% (p < 0.001).

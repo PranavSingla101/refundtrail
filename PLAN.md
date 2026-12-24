@@ -21,7 +21,7 @@ A private-until-v1.0 GitHub repo where a stranger can clone, run `make setup && 
 - **Sessions:** a Claude **coordinator** plus parallel **workers**.
   - Claude: core and integration (coordinator).
   - Claude Code workers: every worker card, including UI, docs and dataset drafting (D-029; Antigravity and OpenCode dropped as workers).
-- **Models:** local `qwen3.6-35b-iq3` agent. Judge: local `gemma4-26b-iq4`; cloud judges are refused on the $0 budget (D-038).
+- **Models:** agent Qwen3.6-35B-A3B UD-IQ3_S, judge Gemma-4-26B-A4B-it UD-IQ4_XS, both local; cloud judges are refused on the $0 budget (D-038).
 - **Mac must stay usable:** low concurrency, runs in the background, big runs when you're away.
 - **Stop at every ⚠️.** Claude reviews at milestones only (D-030).
 

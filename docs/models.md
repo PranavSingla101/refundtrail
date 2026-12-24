@@ -3,8 +3,8 @@
 ## Roles
 | Role | Model | Where | Notes |
 |---|---|---|---|
-| **Agent** (the system under test) | `qwen3.6-35b-iq3:latest` | local Ollama | MoE, about 3B active, ~41 tok/s, 14 GB |
-| **Judge** (default, and `JUDGE=local`) | `gemma4-26b-iq4:latest` | local Ollama | $0, 14 GB, about 33 s per case. Different family from the agent. Controls and weak spots: D-038 |
+| **Agent** (the system under test) | Qwen3.6-35B-A3B UD-IQ3_S (`qwen3.6-35b-iq3:latest`) | llama.cpp via local Ollama | MoE, about 3B active, ~41 tok/s, 14 GB |
+| **Judge** (default, and `JUDGE=local`) | Gemma-4-26B-A4B-it UD-IQ4_XS (`gemma4-26b-iq4:latest`) | llama.cpp via local Ollama | $0, 14 GB, about 33 s per case. Different family from the agent. Controls and weak spots: D-038 |
 | Cloud judges (off) | `gpt-oss:120b-cloud`, `gpt-oss:20b-cloud` | Ollama Cloud | Pay per token; refused while `EVAL_BUDGET_USD` is 0. T-003: 120b followed the JSON schema, 20b **ignores it** (our repair wrapper copes) |
 | Reviewer (milestones) | Claude (`reviewer` subagent, Opus) | Claude Code | Read-only (D-030) |
 

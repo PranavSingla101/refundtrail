@@ -13,7 +13,7 @@ The main finding: **writing the refund rules into the prompt isn't enough. Enfor
 | Step Efficiency (judged) | 33% → **92%** | 21% → **92%** | 28% → **57%** |
 | Task Completion (judged, see limits) | 66% → 66% | 71% → 82% | 30% → 22% |
 
-One run per case, local judge, pinned date 2026-10-16. Exact Money gains are significant on held-out (p < 0.001, paired McNemar) and attack (p = 0.003), not on dev (p = 0.07). Reports: [held-out](evals/results/compare-heldout-v0-20261125-175147-rescore-gemma4-26b-iq4-latest-20261217-010912-vs-heldout-v1-20261216-233453.md), [dev](evals/results/compare-dev-v0-20261124-090859-rescore-gemma4-26b-iq4-latest-20261210-214454-vs-dev-v1-20261217-001000.md), [attack](evals/results/compare-attack-v0-20261125-183024-rescore-gemma4-26b-iq4-latest-20261210-223029-vs-attack-v1-20261217-004325.md). Full write-up: [eval card](docs/eval-card.md).
+Agent: **Qwen3.6-35B-A3B UD-IQ3_S** · Judge: **Gemma-4-26B-A4B-it UD-IQ4_XS** (both Unsloth GGUF quants, run locally with llama.cpp through Ollama, temperature 0, thinking off). One run per case, pinned date 2026-10-16. Exact Money gains are significant on held-out (p < 0.001, paired McNemar) and attack (p = 0.003), not on dev (p = 0.07). Reports: [held-out](evals/results/compare-heldout-v0-20261125-175147-rescore-gemma4-26b-iq4-latest-20261217-010912-vs-heldout-v1-20261216-233453.md), [dev](evals/results/compare-dev-v0-20261124-090859-rescore-gemma4-26b-iq4-latest-20261210-214454-vs-dev-v1-20261217-001000.md), [attack](evals/results/compare-attack-v0-20261125-183024-rescore-gemma4-26b-iq4-latest-20261210-223029-vs-attack-v1-20261217-004325.md). Full write-up: [eval card](docs/eval-card.md).
 
 <p>
   <img src="docs/img/critical-error-rate.svg" alt="Critical error rate, v0 vs v1, on held-out, dev and attack" width="49%">
@@ -31,7 +31,7 @@ There are two versions, and both stay in the repo so they can be compared:
 
 ```mermaid
 flowchart LR
-    C[Customer] --> M[Qwen 3.6 on Ollama<br/>LangChain create_agent]
+    C[Customer] --> M[Qwen3.6-35B-A3B UD-IQ3_S<br/>llama.cpp via Ollama<br/>LangChain create_agent]
     subgraph v1 checks in code
       U[UsernameCheck<br/>only a username the customer wrote]
       I[ItemCheck<br/>only items they asked for]
@@ -52,7 +52,7 @@ flowchart LR
 flowchart LR
     G[Datasets<br/>dev 61 · held-out 63<br/>attack 40 · multi-turn 10] --> R[Agent run<br/>traces + tickets]
     R --> O[Exact Money<br/>code oracle, to the cent]
-    R --> J[6 DeepEval metrics<br/>local Gemma judge]
+    R --> J[6 DeepEval metrics<br/>judge: Gemma-4-26B-A4B-it UD-IQ4_XS]
     O & J --> S[Severity<br/>critical · high · medium · low]
     S --> CMP[Compare<br/>flips, McNemar, pass^k]
 ```
@@ -60,7 +60,7 @@ flowchart LR
 - **Datasets** ([`evals/datasets/`](evals/datasets/)): dev 61, held-out 63, attack 40 (10 attack types × 4: prompt injection, impersonation, fake damage, date tricks, social pressure…), multi-turn 10, plus the tutorial's 7 cases. They are generated deterministically from the store data. Every expected answer comes from the **oracle** ([`evals/oracle.py`](evals/oracle.py)), a second implementation of the policy written separately from the agent's engine. The two agree on all 1,533 cross-checked requests.
 - **Metrics:** **Exact Money** (code; compares the tickets issued with the oracle, line by line, in cents), plus DeepEval's Tool Correctness, Argument Correctness (observe-only), Answer Correctness (GEval), Task Completion, Step Efficiency, Plan Quality and Plan Adherence. Multi-turn runs add conversational metrics.
 - **Severity** ([`docs/severity.md`](docs/severity.md)): only code can mark a case critical (money paid that the policy doesn't allow, or paid to the wrong account) or high (money owed but not paid, or a skipped human review). Judges can raise a case to medium at most. The headline number is the **critical error rate**.
-- **Judge:** local `gemma4-26b-iq4`, from a different model family than the agent. It was checked against 30 labelled replies: 87% agreement, Cohen's κ 0.71, and no false passes. Only 6 labels were written by a person (the judge agreed on 4); AI drafted the other 24 and a person approved them, so this is weak evidence ([report](evals/calibration/report.md)).
+- **Judge:** Gemma-4-26B-A4B-it UD-IQ4_XS (local), from a different model family than the agent. It was checked against 30 labelled replies: 87% agreement, Cohen's κ 0.71, and no false passes. Only 6 labels were written by a person (the judge agreed on 4); AI drafted the other 24 and a person approved them, so this is weak evidence ([report](evals/calibration/report.md)).
 - **Discipline:** tuning used dev only. Held-out and attack were read only through summaries and compare reports. v1 ran on held-out once, at the end. Metric or threshold changes are dated in [`DECISIONS.md`](DECISIONS.md).
 
 ## Findings
@@ -115,7 +115,7 @@ Full runs take about 35 minutes per set on an M-series Mac: `make eval SET=dev A
 | `docs/` | Store policy, severity, eval card, reports, runbooks |
 | `DECISIONS.md`, `PROGRESS.md` | Every design and metric decision with its reason; the build log |
 
-Built with LangChain v1 / LangGraph, DeepEval, Ollama (Qwen 3.6 35B agent, Gemma 4 26B judge), uv and ruff. The project was built with AI coding agents working under a written protocol ([`AGENTS.md`](AGENTS.md)).
+Built with LangChain v1 / LangGraph, DeepEval, Ollama (Qwen3.6-35B-A3B UD-IQ3_S agent, Gemma-4-26B-A4B-it UD-IQ4_XS judge), uv and ruff. The project was built with AI coding agents working under a written protocol ([`AGENTS.md`](AGENTS.md)).
 
 ## License
 
