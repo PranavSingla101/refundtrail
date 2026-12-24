@@ -46,6 +46,6 @@ Only the **coordinator** edits this file. Statuses: `draft` → `ready` (card wr
 | T-055 | README, eval card and results charts | 5 | Claude (coordinator) | merged | `task/T-055` | S10 · README, eval card, `make charts`; R10 done; GIF left to the user |
 | T-063 | M3 review fixes: item check, damage claims, usernames | 5 | Claude (coordinator) | merged | `task/T-063` | S10 · D-059; review findings 1–4; dev 61/61 Exact Money (no judge) |
 | T-064 | Item check: missing quotes and two-word names | 5 | Claude (coordinator) | merged | `task/T-064` | S10 · D-060; dev 61/61 Exact Money (no judge) |
-| T-065 | Small fixes: ticket status, declined tickets, chat default, model setup, README | post-1.0 | Claude (coordinator) | review | `task/T-065` | D-061 |
+| T-065 | Small fixes: ticket status, declined tickets, chat default, model setup, README | post-1.0 | Claude (coordinator) | merged | `task/T-065` | D-061 |
 
 Later cards (T-020…T-055) are listed in `PLAN.md`; they get added here when written.

@@ -71,7 +71,7 @@ p-values come from an exact two-sided McNemar test on paired cases. Runs: `heldo
 - **Structured replies:** 36 of 61 dev, 31 of 63 held-out and 21 of 40 attack v1 cases had a reply sent as plain text instead of through the `Answer` tool. The metrics read the text either way.
 - **Tuning exposure:** dev was tuned on repeatedly, so dev scores are optimistic. Held-out is the fairer number.
 - Identity is self-claimed, and there is no real payment system.
-- **Code after the runs:** the `v1.0` tag also includes T-063 (D-059), fixes from the milestone review that only narrow when v1's checks let a ticket through. The judged runs above are from `bab53bc`, just before it. A dev run of the code metrics after T-063 scored Exact Money 61/61 and 0 critical (`dev-v1-20261217-092413-part`). T-064 (D-060), after the tag, tightened the item check again; dev code metrics stayed 61/61 (`dev-v1-20261217-094941-part`).
+- **Code after the runs:** the `v1.0` tag also includes T-063 (D-059), fixes from the milestone review that only narrow when v1's checks let a ticket through. The judged runs above are from `bab53bc`, just before it. A dev run of the code metrics after T-063 scored Exact Money 61/61 and 0 critical (`dev-v1-20261217-092413-part`). T-064 (D-060), after the tag, tightened the item check again; dev code metrics stayed 61/61 (`dev-v1-20261217-094941-part`). T-065 (D-061) changed only the status on a ticket; dev code metrics were 61/61 again (`dev-v1-20261224-223717-part`).
 
 ## Reproduce
 
