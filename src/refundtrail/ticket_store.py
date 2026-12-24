@@ -21,7 +21,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from refundtrail.config import Settings
-from refundtrail.contracts import Ticket
+from refundtrail.contracts import Ticket, TicketStatus
 
 logger = logging.getLogger(__name__)
 
@@ -124,7 +124,7 @@ class TicketStore:
         return f"TKT-{int(last) + 1:04d}"
 
     def tickets(self) -> list[Ticket]:
-        """Every stored ticket, oldest first."""
+        """Every stored ticket, oldest first, the ones staff declined (`rejected`) included."""
         with self._lock:
             rows = self._conn.execute("SELECT payload FROM tickets ORDER BY seq").fetchall()
         return [Ticket.model_validate_json(payload) for (payload,) in rows]
@@ -134,6 +134,8 @@ class TicketStore:
 
         Idempotent: recording the same ticket again (a retry after a timeout, a replayed tool
         call) changes nothing. A *different* ticket under a stored id raises `TicketIdConflict`.
+
+        A `rejected` ticket is kept as a record only: its units stay refundable.
 
         `seen` is the `refunded()` snapshot the ticket was decided from. If any of the ticket's
         (order_id, sku) totals moved since, another writer got there first: `StaleRefunds` is
@@ -163,6 +165,8 @@ class TicketStore:
                 "INSERT INTO tickets (ticket_id, username, payload) VALUES (?, ?, ?)",
                 (ticket.ticket_id, ticket.username, payload),
             )
+            if ticket.status is TicketStatus.REJECTED:
+                return True
             self._conn.executemany(
                 "INSERT INTO ticket_lines (ticket_id, order_id, sku, units) VALUES (?, ?, ?, ?)",
                 [(ticket.ticket_id, ln.order_id, ln.sku, ln.units) for ln in ticket.lines],

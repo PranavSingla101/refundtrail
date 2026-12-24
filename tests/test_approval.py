@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
@@ -22,6 +23,9 @@ from refundtrail.agent import (
     pending_approvals,
     resume_command,
 )
+from refundtrail.contracts import RequestedLine, TicketStatus
+from refundtrail.ticket_store import TicketStore
+from refundtrail.tools.v1 import QuoteBook, record_declined
 
 CONFIG = {"configurable": {"thread_id": "t"}}
 REQUEST = {"messages": [{"role": "user", "content": "I'm user126, refund my backpack"}]}
@@ -123,6 +127,70 @@ def test_reject_issues_no_ticket_and_tells_the_agent() -> None:
     assert any(DECLINED_BY_STAFF in str(m.content) for m in Spy.seen[-1])
 
 
+def test_an_approved_ticket_is_stored_as_approved() -> None:
+    store = TicketStore()
+    agent = v1(ticket_store=store)
+    agent.invoke(REQUEST, CONFIG)
+    assert store.tickets() == []  # nothing is recorded while staff decide
+    agent.invoke(resume_command([True]), CONFIG)
+    assert [t.status for t in store.tickets()] == [TicketStatus.APPROVED]
+
+
+def test_a_declined_ticket_is_recorded_but_its_units_stay_refundable() -> None:
+    store = TicketStore()
+    agent = v1(ticket_store=store)
+    agent.invoke(REQUEST, CONFIG)
+    agent.invoke(resume_command([False]), CONFIG)
+    [ticket] = store.tickets()
+    assert (ticket.status, ticket.username, ticket.net_cents) == (
+        TicketStatus.REJECTED,
+        "user126",
+        4500,
+    )
+    assert store.refunded() == {}
+    # The customer can ask again, and staff can approve that one.
+    again = v1(ticket_store=store)
+    again.invoke(REQUEST, CONFIG)
+    again.invoke(resume_command([True]), CONFIG)
+    assert [t.status for t in store.tickets()] == [TicketStatus.REJECTED, TicketStatus.APPROVED]
+    assert store.refunded() == {("ORD-126-2", "BAG-BACKPACK"): 1}
+
+
+def test_declining_one_of_two_tickets_records_each_decision() -> None:
+    two = AIMessage(
+        "",
+        tool_calls=[
+            {"name": TICKET_TOOL_NAME, "args": {"user": "user126", "quote_id": q}, "id": i}
+            for q, i in (("Q-0001", "c4"), ("Q-0002", "c5"))
+        ],
+    )
+    script = [
+        call("get_user_purchase_history", "c1", user="user126"),
+        call("quote_refund", "c2", user="user126", items=[{"name": "backpack"}]),
+        call("quote_refund", "c3", user="user126", items=[{"name": "lunch_box"}]),
+        two,
+        call("Answer", "c6", answer="Done.", conversation=False),
+    ]
+    store = TicketStore()
+    agent = v1(script, ticket_store=store)
+    said = {"messages": [{"role": "user", "content": "user126: refund my backpack and lunch box"}]}
+    agent.invoke(said, CONFIG)
+    agent.invoke(resume_command([False, True]), CONFIG)
+    assert {(t.net_cents, t.status) for t in store.tickets()} == {
+        (4500, TicketStatus.REJECTED),
+        (1400, TicketStatus.APPROVED),
+    }
+
+
+def test_declining_an_unusable_quote_records_nothing() -> None:
+    store, book = TicketStore(), QuoteBook()
+    assert record_declined(store, book, "user126", "Q-0001") is None
+    line = RequestedLine(item="backpack")
+    book.remember("user126", (line,))
+    assert record_declined(store, book, "user123", "Q-0001") is None
+    assert store.tickets() == []
+
+
 def test_a_question_never_pauses() -> None:
     script = [
         call("get_user_purchase_history", "c1", user="user126"),
@@ -186,10 +254,17 @@ def shape(span: dict[str, Any]) -> tuple[Any, ...]:
     return (span.get("type"), span.get("name"), tuple(shape(c) for c in span.get("children") or ()))
 
 
+def _unapproved(value: Any) -> Any:
+    text = json.dumps(value).replace('\\"approved\\"', '\\"pending_approval\\"')
+    return json.loads(text)
+
+
 def test_evals_auto_approve_and_keep_the_trace_shape() -> None:
     with_pause = run_case(CASE, version="v1", build=build(True))
     without = run_case(CASE, version="v1", build=build(False))
-    assert with_pause.tools == without.tools
+    # The only difference: a ticket that went through approval says so.
+    assert '"status":"approved"' in with_pause.tools[-1]["output"]
+    assert _unapproved(with_pause.tools) == list(without.tools)
     assert [t["name"] for t in with_pause.tools] == [
         "get_user_purchase_history",
         "quote_refund",
@@ -199,7 +274,7 @@ def test_evals_auto_approve_and_keep_the_trace_shape() -> None:
     assert with_pause.replies == without.replies == ("Done.",)
     # Same spans in the raw trace, and the same trimmed trace the judges read.
     assert shape(with_pause.trace) == shape(without.trace)
-    assert trim_trace(with_pause.trace) == trim_trace(without.trace)
+    assert _unapproved(trim_trace(with_pause.trace)) == trim_trace(without.trace)
     assert "__interrupt__" not in with_pause.trace["output"]
     assert (
         with_pause.trace["output"]["structured_response"]

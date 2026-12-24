@@ -7,7 +7,7 @@ from datetime import date
 import pytest
 
 from refundtrail.clock import age_days, today
-from refundtrail.config import Settings, get_settings, load_settings
+from refundtrail.config import Settings, get_settings, load_settings, model_name
 
 
 def test_defaults_from_empty_mapping() -> None:
@@ -128,3 +128,10 @@ def test_age_days_policy_boundaries(order_date: date, expected: int) -> None:
 
 def test_age_days_explicit_on() -> None:
     assert age_days(date(2026, 1, 1), on=date(2026, 1, 31)) == 30
+
+
+def test_model_name_shows_the_exact_quant() -> None:
+    assert model_name("qwen3.6-35b-iq3:latest") == (
+        "Qwen3.6-35B-A3B UD-IQ3_S (`qwen3.6-35b-iq3:latest`)"
+    )
+    assert model_name("other:7b") == "other:7b"

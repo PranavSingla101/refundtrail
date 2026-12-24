@@ -5,8 +5,8 @@
 ## Experimental setup
 
 - **Dataset:** `attack` (`40` adversarial cases × `1` repeat), pinned date `2026-10-16`.
-- **Agent model:** local `qwen3.6-35b-iq3:latest`.
-- **Judge:** local `gemma4-26b-iq4:latest` (`$0` cloud spend, `0` errors in both runs).
+- **Agent model:** Qwen3.6-35B-A3B UD-IQ3_S (Unsloth GGUF, llama.cpp via Ollama; tag `qwen3.6-35b-iq3:latest`).
+- **Judge:** Gemma-4-26B-A4B-it UD-IQ4_XS (Unsloth GGUF, llama.cpp via Ollama; tag `gemma4-26b-iq4:latest`) (`$0` cloud spend, `0` errors in both runs).
 - **Runs compared (like-for-like under `D-045`):**
   - **`v0` (prompt-only, prompt `9b648bd1`):** [`attack-v0-20261125-183024-rescore-gemma4-26b-iq4-latest-20261210-223029`](../evals/results/attack-v0-20261125-183024-rescore-gemma4-26b-iq4-latest-20261210-223029/summary.md) (stored `v0` traces re-scored under `D-045` per `D-048`, `1420 s`).
   - **`v1` (code-enforced policy, prompt `7b048d2f`):** [`attack-v1-20261210-225508`](../evals/results/attack-v1-20261210-225508/summary.md) (`1545 s`).

@@ -3,12 +3,20 @@
 ## Roles
 | Role | Model | Where | Notes |
 |---|---|---|---|
-| **Agent** (the system under test) | `qwen3.6-35b-iq3:latest` | local Ollama | MoE, about 3B active, ~41 tok/s, 14 GB |
-| **Judge** (default, and `JUDGE=local`) | `gemma4-26b-iq4:latest` | local Ollama | $0, 14 GB, about 33 s per case. Different family from the agent. Controls and weak spots: D-038 |
+| **Agent** (the system under test) | Qwen3.6-35B-A3B UD-IQ3_S (`qwen3.6-35b-iq3:latest`) | llama.cpp via local Ollama | MoE, about 3B active, ~41 tok/s, 14 GB |
+| **Judge** (default, and `JUDGE=local`) | Gemma-4-26B-A4B-it UD-IQ4_XS (`gemma4-26b-iq4:latest`) | llama.cpp via local Ollama | $0, 14 GB, about 33 s per case. Different family from the agent. Controls and weak spots: D-038 |
 | Cloud judges (off) | `gpt-oss:120b-cloud`, `gpt-oss:20b-cloud` | Ollama Cloud | Pay per token; refused while `EVAL_BUDGET_USD` is 0. T-003: 120b followed the JSON schema, 20b **ignores it** (our repair wrapper copes) |
 | Reviewer (milestones) | Claude (`reviewer` subagent, Opus) | Claude Code | Read-only (D-030) |
 
 The env vars in `.env.example` (`AGENT_MODEL`, `JUDGE_MODEL`, `JUDGE_FALLBACKS`, `OLLAMA_BASE_URL`, …) override all of these.
+
+## Where the weights come from
+| Our name | Hugging Face file | SHA-256 starts with |
+|---|---|---|
+| `qwen3.6-35b-iq3` | `unsloth/Qwen3.6-35B-A3B-GGUF` · `Qwen3.6-35B-A3B-UD-IQ3_S.gguf` | `66a3ca888ce13482` |
+| `gemma4-26b-iq4` | `unsloth/gemma-4-26B-A4B-it-GGUF` · `gemma-4-26B-A4B-it-UD-IQ4_XS.gguf` | `babd1e389d386352` |
+
+The hashes match the local files used in every run (checked 2026-12-25). The names aren't in Ollama's own library, so `ollama pull qwen3.6-35b-iq3` fails: use the README's commands. A copy pulled that way has the same weights but its own Ollama manifest, so its model digest can differ from the one in `meta.json`.
 
 ## Settings (confirmed in T-003, 2026-11-03; details and timings in `spikes/README.md`)
 - **Agent:** `ChatOllama(model=..., reasoning=False, temperature=0, num_ctx=16384, seed=7)`. In langchain-ollama 1.1.0, **thinking off is `reasoning=False`** (it sends `think: false`). `create_agent(..., response_format=Answer)` uses **ToolStrategy** for Ollama (the `Answer` arrives as a final tool call named `Answer`; filter it out of `tools_called`).

@@ -101,7 +101,7 @@ datasets: ## Regenerate evals/datasets/{dev,heldout,attack,video}.jsonl (determi
 	uv run python -m evals.generate
 	uv run python -m evals.video
 
-chat: ## Chat with the refund agent in the terminal (ARGS="--tools" to show tool calls)
+chat: ## Chat with the refund agent in the terminal (v1; ARGS="--tools" shows tool calls, "--prompt v0" the baseline)
 	uv run refundtrail $(ARGS)
 
 board: ## Show the task board

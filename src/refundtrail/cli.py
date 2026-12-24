@@ -86,7 +86,7 @@ def _chat(agent: Any, show_tools: bool, version: str = "v0") -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="refundtrail", description="Chat with the refund agent.")
     parser.add_argument("--once", metavar="MESSAGE", help="run one turn and print tool calls")
-    parser.add_argument("--prompt", default="v0", help="prompt version (default: v0)")
+    parser.add_argument("--prompt", default="v1", help="agent version, v0 or v1 (default: v1)")
     parser.add_argument("--tools", action="store_true", help="show tool calls in the chat")
     parser.add_argument("-v", "--verbose", action="store_true", help="log tool calls at INFO")
     args = parser.parse_args(argv)

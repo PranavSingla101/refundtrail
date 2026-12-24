@@ -238,7 +238,7 @@ class DemoSession:
         return self._handle_response(response)
 
     def issued_tickets(self) -> list[Ticket]:
-        """Tickets recorded in the store (v1 only; v0 has no ticket ledger)."""
+        """Tickets in the store, declined ones included (v1 only; v0 has no ticket ledger)."""
         if self.version != "v1":
             return []
         return self.ticket_store.tickets()

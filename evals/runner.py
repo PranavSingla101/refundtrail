@@ -23,6 +23,7 @@ from evals.provenance import AGENT_VERSION
 from evals.scoring import CODE_METRICS, METRICS, build_metrics, build_test_case, error_row, score
 from evals.severity import ORDER, worst
 from evals.store import RunStore
+from refundtrail.config import model_name
 from refundtrail.contracts import MetricScore, Severity
 
 logger = logging.getLogger(__name__)
@@ -250,7 +251,8 @@ def render_summary(store: RunStore, cases: Sequence[Case]) -> str:
     judged_line = (
         "code metrics only"
         if code_only
-        else ", ".join(f"{name} ({n} scores)" for name, n in judged_by.most_common()) or "nobody"
+        else ", ".join(f"{model_name(name)} ({n} scores)" for name, n in judged_by.most_common())
+        or "nobody"
     )
     lines = [
         f"# Run `{meta.run_id}`",
@@ -258,7 +260,7 @@ def render_summary(store: RunStore, cases: Sequence[Case]) -> str:
         f"- **Status:** {meta.status} ({len(rows)} of {cells} scores, {errors} of them errors)",
         f"- **Set:** {meta.set_name}, {len(cases)} cases × {meta.repeats}"
         f" ({meta.versions.get('selection', '?')})",
-        f"- **Agent:** {meta.versions.get(AGENT_VERSION, '?')} on {meta.agent_model},"
+        f"- **Agent:** {meta.versions.get(AGENT_VERSION, '?')} on {model_name(meta.agent_model)},"
         f" prompt {meta.prompt_hash[:8]}, pinned date {meta.pinned_today}",
         f"- **Judged by:** {judged_line}",
         f"- **Code:** {meta.git_sha[:8]}"

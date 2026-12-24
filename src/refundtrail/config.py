@@ -19,6 +19,19 @@ from pydantic import BaseModel, ConfigDict
 DEFAULT_TODAY = date(2026, 10, 16)
 
 
+# Ollama tags hide the exact quant, so anything people read shows these (docs/models.md).
+MODEL_NAMES: Mapping[str, str] = {
+    "qwen3.6-35b-iq3": "Qwen3.6-35B-A3B UD-IQ3_S",
+    "gemma4-26b-iq4": "Gemma-4-26B-A4B-it UD-IQ4_XS",
+}
+
+
+def model_name(tag: str) -> str:
+    """The full model name and quant with its tag; an unknown tag is returned as it is."""
+    name = MODEL_NAMES.get(tag.removesuffix(":latest"))
+    return f"{name} (`{tag}`)" if name else tag
+
+
 class Settings(BaseModel):
     """Runtime settings. Frozen so nothing can change them after startup."""
 

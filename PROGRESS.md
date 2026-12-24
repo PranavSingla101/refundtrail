@@ -14,6 +14,12 @@ Entry format:
 
 ---
 
+## 2026-12-25 · post-1.0 · T-065: small fixes from the project review (on `task/T-065`, not merged)
+- **Done:** approved tickets say `approved`, declined ones are stored as `rejected` and hold no units (D-061); `make chat` starts v1; README covers getting the models, who wrote the judge labels and skipped `Answer` replies. 39 merged local branches deleted.
+- **Scores:** dev `NO_JUDGE=1` `dev-v1-20261224-223717-part`: Exact Money 61/61, Tool Correctness 58/58, 0 critical. Replies no longer call an approved ticket "pending approval". The first attempt stopped when the GPU ran out of memory; the run was resumed after reloading the model. Judged headline runs unchanged.
+- **Waiting on user (⚠️):** merge and push; a `v1.0.1` release; the 18 untracked result folders.
+- **Next:** ablation (v0 with a tuned prompt, v1 without the four checks), then the v2 list in `PLAN.md`.
+
 ## 2026-12-17 · S10 · T-064 merged: last two M3 findings fixed
 - **Done:** ItemCheck refuses a ticket whose quote it can't find, and needs a two-word item's last word or full name (D-060). All six M3 review findings are now closed.
 - **Scores:** dev `NO_JUDGE=1` `dev-v1-20261217-094941-part`: Exact Money 61/61, Tool Correctness 58/58, 0 critical. `make verify` passes (2,860 tests).

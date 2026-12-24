@@ -10,9 +10,11 @@ from typing import Any
 from langchain.agents import create_agent
 from langchain.agents.middleware import AgentMiddleware, HumanInTheLoopMiddleware
 from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.tools import BaseTool
 from langchain_ollama import ChatOllama
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.runtime import Runtime
 from langgraph.types import Checkpointer, Command
 from pydantic import BaseModel, Field
 
@@ -23,6 +25,7 @@ from refundtrail.prompts import load_prompt
 from refundtrail.ticket_claims import TicketClaimCheck
 from refundtrail.ticket_store import TicketStore
 from refundtrail.tools import V0_TOOLS, make_v1_tools
+from refundtrail.tools.v1 import QuoteBook, record_declined
 from refundtrail.username_check import UsernameCheck
 
 AGENT_VERSIONS: tuple[str, ...] = ("v0", "v1")
@@ -83,17 +86,19 @@ def tools_for(
     ticket_store: TicketStore | None = None,
     *,
     signed_in_as: str | None = None,
+    approved: bool = False,
+    book: QuoteBook | None = None,
 ) -> list[BaseTool]:
     """The tools of an agent version. v1's are new on every call, each with its own quote book.
 
     `ticket_store` is v1's ticket store; None means a fresh in-memory one (evals, tests). v0
     ignores it: its ticket tool keeps no store. `signed_in_as` binds v1 tools to one username
-    (D-051); v0 ignores it too.
+    (D-051); v0 ignores it too, and `approved` and `book` (see `make_v1_tools`).
     """
     if version == "v0":
         return list(V0_TOOLS)
     if version == "v1":
-        return make_v1_tools(ticket_store, signed_in_as=signed_in_as)
+        return make_v1_tools(ticket_store, signed_in_as=signed_in_as, approved=approved, book=book)
     raise ValueError(f"unknown agent version {version!r}; expected one of {AGENT_VERSIONS}")
 
 
@@ -129,16 +134,45 @@ def _describe_ticket(tool_call: Mapping[str, Any], state: Mapping[str, Any], _ru
     return f"{text} (quoted refund: {total})." if total is not None else f"{text}."
 
 
-def approval_middleware() -> HumanInTheLoopMiddleware:
-    """Pause before every v1 ticket call; a human approves or rejects it (no edits)."""
-    return HumanInTheLoopMiddleware(
-        interrupt_on={
-            TICKET_TOOL_NAME: {
-                "allowed_decisions": ["approve", "reject"],
-                "description": _describe_ticket,
+class TicketApproval(HumanInTheLoopMiddleware):
+    """Pause before every v1 ticket call; a human approves or rejects it (no edits).
+
+    A rejected call never reaches the ticket tool, so the declined ticket is recorded here.
+    """
+
+    def __init__(self, store: TicketStore, book: QuoteBook) -> None:
+        super().__init__(
+            interrupt_on={
+                TICKET_TOOL_NAME: {
+                    "allowed_decisions": ["approve", "reject"],
+                    "description": _describe_ticket,
+                }
             }
-        }
-    )
+        )
+        self._store = store
+        self._book = book
+
+    # LangChain names the graph node after this. Evals drop that node's spans by the parent's
+    # name, and traces stay comparable with the stored runs.
+    @property
+    def name(self) -> str:
+        return HumanInTheLoopMiddleware.__name__
+
+    def after_model(self, state: Any, runtime: Runtime[Any]) -> dict[str, Any] | None:
+        # Read before super(): it drops the rejected calls from this message.
+        last = next((m for m in reversed(state["messages"]) if isinstance(m, AIMessage)), None)
+        calls = {c["id"]: c for c in last.tool_calls} if last else {}
+        update = super().after_model(state, runtime)  # raises the interrupt on the first pass
+        for m in (update or {}).get("messages") or ():
+            if isinstance(m, ToolMessage) and m.status == "error" and m.tool_call_id in calls:
+                args = calls[m.tool_call_id].get("args") or {}
+                record_declined(
+                    self._store,
+                    self._book,
+                    str(args.get("user") or ""),
+                    str(args.get("quote_id") or ""),
+                )
+        return update
 
 
 def build_agent(
@@ -161,14 +195,16 @@ def build_agent(
     leave it None in evals, so every case starts from an empty store.
     `seed` overrides `Settings.agent_seed` when `model` is None (used for per-repeat runs).
     """
+    if approval is None:
+        approval = version == "v1"
+    store = ticket_store if ticket_store is not None else TicketStore()
+    book = QuoteBook()
     tools = tools_for(
-        version, ticket_store, signed_in_as=signed_in_as
+        version, store, signed_in_as=signed_in_as, approved=approval, book=book
     )  # first, so an unknown version fails before any file is read
     prompt = load_prompt(version)
     if signed_in_as is not None:
         prompt += SIGNED_IN_TEMPLATE.format(username=signed_in_as)
-    if approval is None:
-        approval = version == "v1"
     # v1 only: v0 stays exactly as tagged, with its policy and its promises in the prompt alone.
     middleware: list[AgentMiddleware] = []
     if version == "v1":
@@ -176,7 +212,7 @@ def build_agent(
         if signed_in_as is None:  # signed in, the tools accept only that account (D-051)
             middleware.append(UsernameCheck())
     if approval:
-        middleware.append(approval_middleware())
+        middleware.append(TicketApproval(store, book))
     return create_agent(
         model=model if model is not None else build_model(seed=seed),
         tools=tools,
