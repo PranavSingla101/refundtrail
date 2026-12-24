@@ -137,3 +137,17 @@ def test_cli_main_v0_does_not_open_ticket_db(
     monkeypatch.setattr(cli, "store_from_settings", _fail_if_called)
     assert cli.main(["--prompt", "v0", "--once", "hello"]) == 0
     assert not db.exists()
+
+
+def test_cli_chats_with_v1_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("REFUNDTRAIL_TICKET_DB", raising=False)
+    versions: list[str] = []
+
+    def _build(version: str, **_kw: Any) -> Any:
+        versions.append(version)
+        script = [_call("Answer", "c1", answer="Hi.", conversation=False)]
+        return build_agent(version, model=_FakeModel(messages=iter(script)))
+
+    monkeypatch.setattr(cli, "build_agent", _build)
+    assert cli.main(["--once", "hello"]) == 0
+    assert versions == ["v1"]

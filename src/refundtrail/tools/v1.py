@@ -187,7 +187,7 @@ def _quote_view(result: RefundQuote, note: str) -> dict[str, Any]:
     }
 
 
-def _ticket(result: RefundQuote, ticket_id: str) -> Ticket:
+def _ticket(result: RefundQuote, ticket_id: str, status: TicketStatus) -> Ticket:
     refunded = [line for line in result.lines if line.eligible]
     lines = tuple(
         TicketLine(
@@ -210,7 +210,7 @@ def _ticket(result: RefundQuote, ticket_id: str) -> Ticket:
         # Only a refunded line's damage claim needs a human here; a refused future-dated line
         # is flagged in the reply, but there's no money on the ticket for it.
         needs_human_review=any(line.damage_exception for line in refunded),
-        status=TicketStatus.PENDING_APPROVAL,
+        status=status,
         created_on=clock.today(),
     )
 
@@ -229,8 +229,37 @@ def _bad_ticket_arguments(error: ValidationError) -> str:
     return BAD_TICKET_ARGUMENTS.format(error=_problems(error))
 
 
+def record_declined(store: TicketStore, book: QuoteBook, user: str, quote_id: str) -> Ticket | None:
+    """Record the ticket staff declined, as `rejected`. It pays nothing and holds no units.
+
+    None when the call would have issued nothing anyway (no such quote, another user's, used).
+    """
+    qid = quote_id.strip()
+    stored = book.quotes.get(qid)
+    if stored is None or account_name(user) != stored.username or qid in book.redeemed:
+        return None
+    with store.transaction():
+        result = quote(
+            stored.username,
+            get_customer(stored.username),
+            stored.requested,
+            today=clock.today(),
+            explicit_request=True,
+            refunded=store.refunded(),
+        )
+        if not result.ticket_required:
+            return None
+        ticket = _ticket(result, store.next_ticket_id(), TicketStatus.REJECTED)
+        store.record(ticket)
+    return ticket
+
+
 def make_v1_tools(
-    store: TicketStore | None = None, *, signed_in_as: str | None = None
+    store: TicketStore | None = None,
+    *,
+    signed_in_as: str | None = None,
+    approved: bool = False,
+    book: QuoteBook | None = None,
 ) -> list[BaseTool]:
     """The four v1 tools: call it once per conversation.
 
@@ -239,9 +268,13 @@ def make_v1_tools(
     conversations (the CLI/demo, via `ticket_store.store_from_settings`).
     When `signed_in_as` is set, history, quote, and ticket calls targeting any other `user` are
     refused in code without touching the store or policy.
+    `approved` says a human decides each ticket call before it runs, so a ticket that gets issued
+    is already `approved`; without that step it stays `pending_approval`.
+    `book` lets the caller see the conversation's quotes (the approval step does).
     """
+    status = TicketStatus.APPROVED if approved else TicketStatus.PENDING_APPROVAL
     tickets = store if store is not None else TicketStore()
-    book = QuoteBook()
+    book = book if book is not None else QuoteBook()
 
     @tool
     def get_user_purchase_history(user: str) -> dict:
@@ -339,7 +372,7 @@ def make_v1_tools(
             )
             if not result.ticket_required:
                 return json.dumps(_quote_view(result, NOTHING_ISSUED))
-            ticket = _ticket(result, tickets.next_ticket_id())
+            ticket = _ticket(result, tickets.next_ticket_id(), status)
             try:
                 tickets.record(ticket, seen=seen)
             except StaleRefunds:  # can't happen under the lock; refuse rather than over-refund

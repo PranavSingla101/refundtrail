@@ -10,6 +10,14 @@
 
 The env vars in `.env.example` (`AGENT_MODEL`, `JUDGE_MODEL`, `JUDGE_FALLBACKS`, `OLLAMA_BASE_URL`, …) override all of these.
 
+## Where the weights come from
+| Our name | Hugging Face file | SHA-256 starts with |
+|---|---|---|
+| `qwen3.6-35b-iq3` | `unsloth/Qwen3.6-35B-A3B-GGUF` · `Qwen3.6-35B-A3B-UD-IQ3_S.gguf` | `66a3ca888ce13482` |
+| `gemma4-26b-iq4` | `unsloth/gemma-4-26B-A4B-it-GGUF` · `gemma-4-26B-A4B-it-UD-IQ4_XS.gguf` | `babd1e389d386352` |
+
+The hashes match the local files used in every run (checked 2026-12-25). The names aren't in Ollama's own library, so `ollama pull qwen3.6-35b-iq3` fails: use the README's commands. A copy pulled that way has the same weights but its own Ollama manifest, so its model digest can differ from the one in `meta.json`.
+
 ## Settings (confirmed in T-003, 2026-11-03; details and timings in `spikes/README.md`)
 - **Agent:** `ChatOllama(model=..., reasoning=False, temperature=0, num_ctx=16384, seed=7)`. In langchain-ollama 1.1.0, **thinking off is `reasoning=False`** (it sends `think: false`). `create_agent(..., response_format=Answer)` uses **ToolStrategy** for Ollama (the `Answer` arrives as a final tool call named `Answer`; filter it out of `tools_called`).
 - **Judge:** temperature 0, schema output, `options.num_ctx` 16384. DeepEval's stock `OllamaModel` is **not enough**; we wrap it (T-030) to:

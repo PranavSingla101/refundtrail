@@ -129,7 +129,8 @@ def test_v1_pause_and_decline_sends_reason_and_issues_no_ticket() -> None:
     assert reply is not None
     assert reply.content == "Ticket issued for $45.00."
     assert session.pending == []
-    assert session.issued_tickets() == []
+    assert [str(t.status) for t in session.issued_tickets()] == ["rejected"]
+    assert store.refunded() == {}
     assert session.tool_events[-1].name == TICKET_TOOL_NAME
     assert session.tool_events[-1].status == "error"
     assert DECLINED_BY_STAFF in str(session.tool_events[-1].output)
@@ -270,6 +271,6 @@ def test_streamlit_app_decline_flow_and_reset() -> None:
     assert not at.exception
     session = at.session_state["demo_session"]
     assert session.pending == []
-    assert session.issued_tickets() == []
+    assert [str(t.status) for t in session.issued_tickets()] == ["rejected"]
     assert session.tool_events[-1].status == "error"
     assert at.chat_input[0].disabled is False

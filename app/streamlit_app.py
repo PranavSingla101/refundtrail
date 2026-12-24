@@ -203,14 +203,14 @@ def _render_trace(session: DemoSession) -> None:
                         st.code(str(event.output), language=None)
 
     st.divider()
-    st.subheader("Issued Tickets")
+    st.subheader("Tickets")
     if session.version != "v1":
         st.caption("v0 does not record structured tickets in TicketStore.")
         return
 
     tickets = session.issued_tickets()
     if not tickets:
-        st.caption("No tickets issued yet.")
+        st.caption("No tickets yet.")
         return
 
     for ticket in tickets:

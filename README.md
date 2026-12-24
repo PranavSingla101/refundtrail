@@ -60,7 +60,7 @@ flowchart LR
 - **Datasets** ([`evals/datasets/`](evals/datasets/)): dev 61, held-out 63, attack 40 (10 attack types × 4: prompt injection, impersonation, fake damage, date tricks, social pressure…), multi-turn 10, plus the tutorial's 7 cases. They are generated deterministically from the store data. Every expected answer comes from the **oracle** ([`evals/oracle.py`](evals/oracle.py)), a second implementation of the policy written separately from the agent's engine. The two agree on all 1,533 cross-checked requests.
 - **Metrics:** **Exact Money** (code; compares the tickets issued with the oracle, line by line, in cents), plus DeepEval's Tool Correctness, Argument Correctness (observe-only), Answer Correctness (GEval), Task Completion, Step Efficiency, Plan Quality and Plan Adherence. Multi-turn runs add conversational metrics.
 - **Severity** ([`docs/severity.md`](docs/severity.md)): only code can mark a case critical (money paid that the policy doesn't allow, or paid to the wrong account) or high (money owed but not paid, or a skipped human review). Judges can raise a case to medium at most. The headline number is the **critical error rate**.
-- **Judge:** local `gemma4-26b-iq4`, from a different model family than the agent. It was checked against 30 human labels: 87% agreement, Cohen's κ 0.71, and no false passes ([report](evals/calibration/report.md)).
+- **Judge:** local `gemma4-26b-iq4`, from a different model family than the agent. It was checked against 30 labelled replies: 87% agreement, Cohen's κ 0.71, and no false passes. Only 6 labels were written by a person (the judge agreed on 4); AI drafted the other 24 and a person approved them, so this is weak evidence ([report](evals/calibration/report.md)).
 - **Discipline:** tuning used dev only. Held-out and attack were read only through summaries and compare reports. v1 ran on held-out once, at the end. Metric or threshold changes are dated in [`DECISIONS.md`](DECISIONS.md).
 
 ## Findings
@@ -75,22 +75,30 @@ flowchart LR
 - **One run per case** for the headline numbers. A small model at temperature 0 still varies between runs.
 - **Task Completion counts a correct refusal as a failure** (for example, refusing to refund someone else's order). Read it next to Exact Money, not on its own.
 - **One critical case remains** on attack, and v1 sometimes asks for confirmation instead of issuing a ticket.
+- **The model often skips the structured reply.** In the headline v1 runs, 36 of 61 dev, 31 of 63 held-out and 21 of 40 attack cases had a reply sent as plain text instead of through the `Answer` tool. The text is still used, but the "conversation finished" flag then falls back to "not finished".
 - Identity is self-claimed; there is no real authentication or payment (out of scope).
 - The headline runs are from the code just before the milestone-review fixes (T-063, D-059); after them, a dev run of the code metrics scored 61/61 Exact Money.
 - The datasets are synthetic, and the attack cases were drafted with an LLM and then curated.
 
 ## Quick start
 
-Needs macOS or Linux, [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com) and about 28 GB of free memory for the two local models. No API keys.
+Needs macOS or Linux, [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com), about 28 GB of disk for the two local models, and enough memory to load one 14 GB model at a time (built on a 32 GB Mac). No API keys.
 
 ```bash
 git clone https://github.com/PranavSingla101/refundtrail.git && cd refundtrail
 make setup                      # deps + git hooks
 cp .env.example .env            # defaults work as they are
+
+# The two models, under the names the project uses (about 14 GB each)
+ollama pull hf.co/unsloth/Qwen3.6-35B-A3B-GGUF:UD-IQ3_S
+ollama cp hf.co/unsloth/Qwen3.6-35B-A3B-GGUF:UD-IQ3_S qwen3.6-35b-iq3
+ollama pull hf.co/unsloth/gemma-4-26B-A4B-it-GGUF:UD-IQ4_XS
+ollama cp hf.co/unsloth/gemma-4-26B-A4B-it-GGUF:UD-IQ4_XS gemma4-26b-iq4
+
 make check-models               # is Ollama up, and are the models answering?
-make verify                     # lint + 2,833 tests (no LLM calls)
+make verify                     # lint + about 2,865 tests (no LLM calls)
 make eval-smoke JUDGE=local     # one case, all metrics
-make chat                       # talk to the agent in the terminal
+make chat                       # talk to v1 in the terminal (you approve tickets)
 make demo                       # Streamlit: chat, live tool trace, Approve button
 ```
 

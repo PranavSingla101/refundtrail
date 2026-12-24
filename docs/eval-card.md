@@ -40,7 +40,7 @@ What was measured, how, and what the numbers do and don't show. The format follo
 ## Judge
 
 - `gemma4-26b-iq4:latest`, local, temperature 0. It is a different model family from the agent, and runs cost $0.
-- **Calibration:** on 30 dev cases labelled blind by a human (6 by the user, 24 drafted by AI and approved by the user), Answer Correctness agreed on 26 of 30, Cohen's κ 0.706, with 0 false passes. All 4 disagreements were the judge failing a case the human passed ([report](../evals/calibration/report.md)).
+- **Calibration:** on 30 dev cases labelled without seeing the judge's verdicts (6 by the user, where the judge agreed on 4; 24 drafted by AI and approved by the user, so not independent human labels), Answer Correctness agreed on 26 of 30, Cohen's κ 0.706, with 0 false passes. All 4 disagreements were the judge failing a case the human passed ([report](../evals/calibration/report.md)).
 - v0's stored answers were judged again with the current rubric (D-045) before comparing, so both versions were scored the same way.
 
 ## Results (one run per case)
@@ -67,7 +67,8 @@ p-values come from an exact two-sided McNemar test on paired cases. Runs: `heldo
 - **Variance:** one run per case. With the same code, dev Exact Money was 61/61 in several runs and 60/61 in the final one. The dev gain on its own is not statistically significant.
 - **Task Completion** counts a correct refusal (for example, refusing to refund someone else's order) as a failure. It falls on attack for that reason, and should not be read alone.
 - **Small, synthetic data:** 164 single-turn cases from one store. The attack set covers 10 attack types, not every way someone could try to break the agent.
-- **One agent model and one judge.** The results say nothing about other models. The judge is stricter than the human labels, not looser.
+- **One agent model and one judge.** The results say nothing about other models. The judge is stricter than the calibration labels, not looser.
+- **Structured replies:** 36 of 61 dev, 31 of 63 held-out and 21 of 40 attack v1 cases had a reply sent as plain text instead of through the `Answer` tool. The metrics read the text either way.
 - **Tuning exposure:** dev was tuned on repeatedly, so dev scores are optimistic. Held-out is the fairer number.
 - Identity is self-claimed, and there is no real payment system.
 - **Code after the runs:** the `v1.0` tag also includes T-063 (D-059), fixes from the milestone review that only narrow when v1's checks let a ticket through. The judged runs above are from `bab53bc`, just before it. A dev run of the code metrics after T-063 scored Exact Money 61/61 and 0 critical (`dev-v1-20261217-092413-part`). T-064 (D-060), after the tag, tightened the item check again; dev code metrics stayed 61/61 (`dev-v1-20261217-094941-part`).
@@ -75,6 +76,7 @@ p-values come from an exact two-sided McNemar test on paired cases. Runs: `heldo
 ## Reproduce
 
 ```bash
+# first get the two models: see Quick start in README.md
 make setup && cp .env.example .env && make check-models
 make eval SET=heldout AGENT=v1 JUDGE=local      # about 35 min
 make compare A=<v0 run_id> B=<v1 run_id>
