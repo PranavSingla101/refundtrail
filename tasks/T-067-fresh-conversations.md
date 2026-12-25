@@ -24,9 +24,15 @@ T-066 couldn't show that the four checks help on conversations they weren't buil
 - The customer's messages are scripted, so they can't react to the agent.
 
 ## Acceptance criteria
-- [ ] About 60 conversations, amounts from the oracle, no copy of an existing case
-- [ ] Reviewed by the user
-- [ ] Both versions run and written up, whatever the result
-- [ ] `make verify` passes
+- [x] About 60 conversations, amounts from the oracle, no copy of an existing case
+- [x] Sent to the user for review, who gave the go-ahead to run
+- [x] Both versions run and written up, whatever the result
+- [x] `make verify` passes
 
 ## Handoff
+- **What changed:** 60 conversations and their review sheet (`evals/drafts/t067_*`), `CONV=fresh` for `make eval-conversations`, the two runs, `docs/T-067-fresh-conversations.md`, a README paragraph.
+- **Result:** right money 57/60 without the checks, 58/60 with them (1 better, 0 worse, p = 1.0): **not shown**. Overpaid 1 / 1, underpaid 2 / 1, false claims 1 / 0, invented usernames 6 / 0.
+- **Fixes to the conversations before the run:** none.
+- **Deviations:** none.
+- **Follow-ups:** `DamageClaimCheck` misses an item that worked for a month and then failed (`t067-053`); needless confirmation of an explicit request (`t067-051`). Any fix needs its own new test cases, because this set is used.
+- **Concepts:** *Ceiling effect:* when the weaker version already scores 57 of 60, there is no room to show an improvement. Lives in `docs/T-067-fresh-conversations.md`. Gotcha: "not shown" is not "no effect".

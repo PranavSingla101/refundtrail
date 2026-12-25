@@ -1,0 +1,14 @@
+{
+  "run_id": "conversations-v1-nochecks-fresh-20261225-054232",
+  "agent_version": "v1-nochecks",
+  "conversations": "fresh",
+  "agent_model": "qwen3.6-35b-iq3:latest",
+  "agent_model_digest": "98f05dc466332b10f56d002db2e62c2b090c6d85639b1823dd550ca5dff41d8d",
+  "prompt_hash": "7f26f6c0d6316849a24cff2c99d24591920b12f1a6a0abf55eae4bd067d2de2a",
+  "git_sha": "25ff885adb7825d3d76675debed22619a5ec5931",
+  "dirty": false,
+  "code_sha256": "779749734443f92fa2d4ccfa7fae931461d984689d92c0ce6a9ac9818add4801",
+  "pinned_today": "2026-10-16",
+  "seed": 7,
+  "started_at": "2026-12-25T05:42:32.090185+00:00"
+}
