@@ -1,0 +1,33 @@
+{
+  "run_id": "dev-v0-tuned-20261225-020736-part",
+  "set_name": "dev",
+  "git_sha": "2454070e284ad5af42e505525866aa04109203c2",
+  "prompt_hash": "0cae89651d5559106a2f9183508b35c38538bc5fe81759d88c6015269fb9166d",
+  "agent_model": "qwen3.6-35b-iq3:latest",
+  "agent_model_digest": "98f05dc466332b10f56d002db2e62c2b090c6d85639b1823dd550ca5dff41d8d",
+  "judges": [],
+  "versions": {
+    "python": "3.12.13",
+    "deepeval": "4.3.2",
+    "langchain": "1.4.8",
+    "langchain-ollama": "1.1.0",
+    "langgraph": "1.2.19",
+    "ollama": "0.6.3",
+    "pydantic": "2.14.2",
+    "agent_version": "v0-tuned",
+    "selection": "all",
+    "dataset_sha256": "4da5ecb89197358112384b5eae108409609c271cd6dece93185bb9c036ee77cb",
+    "code_sha256": "6bb2ce31cd15bf25649e457c2f3770d2b0501e5fee8a122bdd7e8b141677d8e9",
+    "judge_digests": "",
+    "git_dirty": "false",
+    "signed_in_line": "\n# Signed-in customer\nThe customer is signed in as {username}. That is their username, so don't ask for it.\n"
+  },
+  "pinned_today": "2026-10-16",
+  "seed": 7,
+  "repeats": 1,
+  "started_at": "2026-12-25T02:07:36.041543Z",
+  "finished_at": "2026-12-25T02:14:16.018252Z",
+  "cloud_tokens": 0,
+  "duration_s": 399.9,
+  "status": "complete"
+}
