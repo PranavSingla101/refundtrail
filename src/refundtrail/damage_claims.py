@@ -10,23 +10,29 @@ sentence.
 exception, which is for items that *arrived* damaged (policy rule 9). When the customer says they
 caused the damage and reports none on arrival, the claim is taken off the quote. Damage with no
 cause given ("my headphones are broken") is left to the model.
+
+**An item that worked first (T-068).** "They worked fine for a month and now nothing" isn't damage
+on arrival either: `later_failure` finds those items and their claims are taken off the same way.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware, ModelRequest, ModelResponse
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 
 from refundtrail.item_check import names_item
+from refundtrail.later_failure import failed_later, items_failed_later
 
 logger = logging.getLogger(__name__)
 
 QUOTE_TOOL_NAME = "quote_refund"
+HISTORY_TOOL_NAME = "get_user_purchase_history"
 # Sent without the rejected call: shown its own call, the model copied it field for field (5 of 5).
 CORRECTION = (
     "Automatic check, not the customer: your quote_refund call was not run, because it left out "
@@ -118,7 +124,9 @@ def open_damage_report(messages: Sequence[BaseMessage]) -> str | None:
     said: str | None = None
     for m in messages:
         if isinstance(m, HumanMessage):
-            said = damage_report(str(m.text)) or said
+            text = str(m.text)
+            # "It worked for a month and now it's faulty" is no damage claim to insist on.
+            said = (None if failed_later(text) else damage_report(text)) or said
         elif any(_claims_damage(c) for c in _quotes(m)):
             said = None
     return said
@@ -134,6 +142,10 @@ def _item_name(item: Any) -> str:
     return str(item.get("name") or "") if isinstance(item, Mapping) else ""
 
 
+def _is_claimed(item: Any) -> bool:
+    return isinstance(item, Mapping) and bool(item.get("claims_damage"))
+
+
 def _caused_items(call: Mapping[str, Any], caused: Sequence[str]) -> set[str]:
     """The claimed items of a quote that the customer says they damaged themselves.
 
@@ -141,41 +153,68 @@ def _caused_items(call: Mapping[str, Any], caused: Sequence[str]) -> set[str]:
     ("I dropped it and now it's broken"), it counts only when the quote claims a single item:
     with more, code can't tell which one was meant, so the claims stay (M3 review, T-063).
     """
-    claimed = [_item_name(i) for i in call["args"]["items"] if isinstance(i, Mapping)]
-    claimed = [
-        n for n, i in zip(claimed, call["args"]["items"], strict=True) if i.get("claims_damage")
-    ]
+    claimed = [_item_name(i) for i in call["args"]["items"] if _is_claimed(i)]
     named = {n for n in claimed if any(names_item(n, s) for s in caused)}
     if named:
         return named
     return set(claimed) if len(claimed) == 1 else set()
 
 
-def _without_claim(call: Mapping[str, Any], caused: Sequence[str]) -> dict[str, Any]:
+def _known_items(messages: Sequence[BaseMessage]) -> list[str]:
+    """The items on the account the model looked up: what the customer may be talking about."""
+    names: list[str] = []
+    for m in messages:
+        if not isinstance(m, ToolMessage) or m.name != HISTORY_TOOL_NAME:
+            continue
+        try:
+            orders = json.loads(str(m.content)).get("orders") or []
+            names += [str(i["name"]) for o in orders for i in o["items"]]
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+    return names
+
+
+def _wrong_claims(call: Mapping[str, Any], messages: Sequence[BaseMessage]) -> set[str]:
+    """The quote's claimed items that, by the customer's own words, didn't arrive damaged."""
     if call["name"] != QUOTE_TOOL_NAME or not _claims_damage(call):
+        return set()
+    claimed = [_item_name(i) for i in call["args"]["items"] if _is_claimed(i)]
+    said = "\n".join(str(m.text) for m in messages if isinstance(m, HumanMessage))
+    wrong = items_failed_later(claimed, _known_items(messages), said)
+    if only_caused_by_customer(messages):
+        wrong |= _caused_items(call, _caused_sentences(messages))
+    return wrong
+
+
+def _without_claims(call: Mapping[str, Any], wrong: set[str]) -> dict[str, Any]:
+    if not wrong:
         return dict(call)
-    drop = _caused_items(call, caused)
     items = [
-        {**i, "claims_damage": False} if isinstance(i, Mapping) and _item_name(i) in drop else i
+        {**i, "claims_damage": False} if _is_claimed(i) and _item_name(i) in wrong else i
         for i in call["args"]["items"]
     ]
     return {**call, "args": {**call["args"], "items": items}}
 
 
-def _drop_claims(response: ModelResponse[Any], caused: Sequence[str]) -> ModelResponse[Any]:
-    """The same response with the claims for self-caused damage taken off its quotes."""
-    result = [
-        m.model_copy(update={"tool_calls": [_without_claim(c, caused) for c in m.tool_calls]})
-        if isinstance(m, AIMessage)
-        else m
-        for m in response.result
-    ]
+def _drop_wrong_claims(
+    response: ModelResponse[Any], messages: Sequence[BaseMessage]
+) -> ModelResponse[Any]:
+    """The same response without claims for damage that happened after the item arrived."""
+    result: list[BaseMessage] = []
+    for m in response.result:
+        if isinstance(m, AIMessage) and m.tool_calls:
+            wrong = [_wrong_claims(c, messages) for c in m.tool_calls]
+            if any(wrong):
+                logger.warning("took damage claims off a quote: %s", sorted(set().union(*wrong)))
+                calls = [_without_claims(c, w) for c, w in zip(m.tool_calls, wrong, strict=True)]
+                m = m.model_copy(update={"tool_calls": calls})
+        result.append(m)
     return ModelResponse(result=result, structured_response=response.structured_response)
 
 
 class DamageClaimCheck(AgentMiddleware):
     """Send a quote back once when it leaves out the damage the customer reported, and take off
-    a claim for damage the customer says they did themselves.
+    a claim for damage that, by the customer's own words, happened after the item arrived.
 
     It wraps the model call, so the incomplete quote never runs or enters the conversation.
     """
@@ -187,10 +226,9 @@ class DamageClaimCheck(AgentMiddleware):
     ) -> ModelResponse[Any]:
         response = handler(request)
         quotes = [c for m in response.result for c in _quotes(m)]
-        if any(_claims_damage(c) for c in quotes) and only_caused_by_customer(request.messages):
-            logger.warning("took a damage claim off a quote: the customer caused the damage")
-            return _drop_claims(response, _caused_sentences(request.messages))
-        if not quotes or any(_claims_damage(c) for c in quotes):
+        if any(_claims_damage(c) for c in quotes):
+            return _drop_wrong_claims(response, request.messages)
+        if not quotes:
             return response
         said = open_damage_report(request.messages)
         if said is None:
