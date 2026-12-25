@@ -5,6 +5,7 @@
 - `fresh`: T-067, written without sight of the checks. The oracle computes their amounts.
 - `damage-tune`, `damage-test`: T-068, items that broke after use against items that arrived
   damaged. The check was changed while reading only the first half.
+- `quantity`: T-069, how many units the customer wants back.
 """
 
 from __future__ import annotations
@@ -46,7 +47,8 @@ FILES = tuple(f"t0{n}_conversations.jsonl" for n in (59, 60, 61, 62))
 _BLOCKED = "Not run: the customer has not written the username"
 FRESH_FILE = "t067_conversations.yaml"
 DAMAGE_FILE = "t068_conversations.yaml"
-SetChoice = Literal["checks", "fresh", "damage-tune", "damage-test"]
+QUANTITY_FILE = "t069_conversations.yaml"
+SetChoice = Literal["checks", "fresh", "damage-tune", "damage-test", "quantity"]
 Money = Literal["right", "overpaid", "underpaid"]
 
 
@@ -91,6 +93,11 @@ def damage_conversations(half: str, path: Path = DRAFTS_DIR / DAMAGE_FILE) -> li
     return [_with_oracle(d, d["kind"]) for d in split_by_kind(drafts)[half]]
 
 
+def quantity_conversations(path: Path = DRAFTS_DIR / QUANTITY_FILE) -> list[Conversation]:
+    """T-069's conversations, each labelled with its kind (`some` or `all` units)."""
+    return [_with_oracle(d, d["kind"]) for d in yaml.safe_load(path.read_text(encoding="utf-8"))]
+
+
 def split_by_kind(drafts: Sequence[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
     """Half of each kind to `damage-tune`, the rest to `damage-test`: the same split every time."""
     rng = random.Random(68)
@@ -124,6 +131,8 @@ def _with_oracle(draft: dict[str, Any], label: str) -> Conversation:
 def conversations_for(choice: str) -> list[Conversation]:
     if choice in ("damage-tune", "damage-test"):
         return damage_conversations(choice)
+    if choice == "quantity":
+        return quantity_conversations()
     return fresh_conversations() if choice == "fresh" else load_conversations()
 
 
