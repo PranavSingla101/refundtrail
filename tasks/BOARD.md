@@ -50,6 +50,6 @@ Only the **coordinator** edits this file. Statuses: `draft` → `ready` (card wr
 | T-066 | Ablation: tuned v0 prompt, v1 without its checks | post-1.0 | Claude (coordinator) | merged | `task/T-066` | D-062; `docs/T-066-ablation.md` |
 | T-067 | Fresh conversations to test v1's four checks | post-1.0 | Claude (coordinator) | merged | `task/T-067` | D-063; `docs/T-067-fresh-conversations.md` |
 | T-068 | No damage claim for items that broke after use | post-1.0 | Claude (coordinator) | merged | `task/T-068` | D-064; `docs/T-068-broke-after-use.md` |
-| T-069 | A quote carries the quantity the customer asked for | post-1.0 | Claude (coordinator) | in-progress | `task/T-069` | D-065; waiting for the local model |
+| T-069 | A quote carries the quantity the customer asked for | post-1.0 | Claude (coordinator) | review | `task/T-069` | D-065; `docs/T-069-quantity-check.md` |
 
 Later cards (T-020…T-055) are listed in `PLAN.md`; they get added here when written.

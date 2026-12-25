@@ -21,16 +21,20 @@ The model called `quote_refund` without `units`, which the tool reads as "all of
 
 ## Still to do, needs Qwen3.6-35B-A3B UD-IQ3_S (Unsloth GGUF, llama.cpp via Ollama)
 Fixed before any run:
-- [ ] About 15 new conversations about quantities, written by the `scenario-designer` subagent without sight of the check, amounts from the oracle, run on `main` and on this branch
-- [ ] `t068-026` is refunded for one pair (it is the case the check was built from, so it proves little alone)
-- [ ] Dev: Exact Money stays 61/61, no critical errors
-- [ ] No new conversation that was right on `main` becomes wrong because of a sent-back quote
-- [ ] Write-up, README and eval card: v1 now has five checks; the ablation (T-066, T-067) measured the first four
-
-**Don't merge before this is done:** the tests show the quote is sent back, not that the model then corrects it.
+- [x] About 15 new conversations about quantities, written by the `scenario-designer` subagent without sight of the check, amounts from the oracle, run on `main` and on this branch
+- [x] `t068-026` is refunded for one pair (it is the case the check was built from, so it proves little alone)
+- [x] Dev: Exact Money stays 61/61, no critical errors
+- [x] No new conversation that was right on `main` becomes wrong because of a sent-back quote
+- [x] Write-up, README and eval card: v1 now has five checks; the ablation (T-066, T-067) measured the first four
 
 ## Known limits
 - Reads English number words up to ten and digits, next to the item, "pair", or "of them". "Half of them" or "a couple" isn't read.
 - Doesn't change a quantity the model did send.
 
 ## Handoff
+- **What changed:** `quantity_check.py` and its tests, `CONV=quantity`, 16 conversations, `docs/T-069-quantity-check.md`, README, eval card.
+- **Result:** `t068-026` fixed; 16/16 with and without the check, which caught one dropped quantity (`t069-012`); dev Exact Money 61/61, Tool Correctness 57/58 (one low, no quote involved), 0 critical.
+- **Deviation:** the first version lost the damage claim when the model redid the quote. Fixed after its runs, and all three runs repeated on the final version.
+- **Fixes to the conversations:** none.
+- **Follow-ups:** the same weakness in `DamageClaimCheck`; `t068-021`; `t067-051`.
+- **Concepts:** *Correct as little as possible:* when a check asks the model to redo something, take only the part that was wrong. `_with_units` in `quantity_check.py`. Gotcha: the money was right, and the human review was gone.

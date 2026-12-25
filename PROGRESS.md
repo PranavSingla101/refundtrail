@@ -14,6 +14,11 @@ Entry format:
 
 ---
 
+## 2026-12-25 · post-1.0 · T-069: a quote carries the customer's quantity
+- **Done:** `QuantityCheck`, v1's fifth check (D-065): a quote that leaves out a stated quantity goes back once, and only the number is taken from the answer. 16 new conversations (`CONV=quantity`). Write-up: `docs/T-069-quantity-check.md`.
+- **Scores (right money):** the socks case is fixed; new conversations 16/16 with and without the check, which caught one dropped quantity (`t069-012`); dev `dev-v1-20261225-072459-part`: Exact Money 61/61, Tool Correctness 57/58 (one low, no quote involved), 0 critical.
+- **Open issues:** `DamageClaimCheck` could lose a quantity when a quote is redone (not seen); `t068-021` stays unpaid; needless confirmation in `t067-051`.
+
 ## 2026-12-25 · post-1.0 · T-068: no damage claim for items that broke after use
 - **Done:** `DamageClaimCheck` takes the claim off an item that worked first and failed later (`later_failure.py`, D-064; clarification in `store-policy.md` §3a). 40 new conversations, half kept unread until the rules were final. Write-up: `docs/T-068-broke-after-use.md`.
 - **Scores:** test half: overpaid 4 → 2 of 20, right money 14 → 18 (part of it run-to-run variation), arrival claims all paid. Dev `dev-v1-20261225-062125-part`: Exact Money 61/61, Tool Correctness 58/58, 0 critical.
