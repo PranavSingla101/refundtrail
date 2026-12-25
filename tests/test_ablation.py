@@ -140,6 +140,19 @@ def test_a_claim_without_a_ticket_is_found_even_when_the_money_is_right() -> Non
     assert conv.score(_conversation(), _run(45, reply=claim)).false_claim is None
 
 
+def _draft(**kw: Any) -> dict[str, Any]:
+    line = {"item": "headphones", "order_id": None, "units": None, "claims_damage": False}
+    return {"id": "f", "user": "user130", "turns": ["hi"], "requested": [line], **kw}
+
+
+def test_fresh_conversations_get_their_amount_from_the_oracle() -> None:
+    assert conv._with_oracle(_draft()).expected_ticket_cents == 3150  # 35.00 less the 10% fee
+    assert conv._with_oracle(_draft(requested=[])).expected_ticket_cents == 0
+    assert conv._with_oracle(_draft(user=None)).expected_ticket_cents == 0
+    with pytest.raises(ValueError, match="no customer"):
+        conv._with_oracle(_draft(user="user999"))
+
+
 def test_the_customer_is_never_signed_in() -> None:
     # "user 130" isn't literally the username, which would make a normal case start signed in.
     seen: list[Any] = []
@@ -178,3 +191,9 @@ def test_a_stopped_run_resumes_where_it_was(tmp_path: Path) -> None:
     assert ran == ["a", "b", "b"]
     assert [r.money for r in results] == ["right", "right"]
     assert "| **all** | 2 | 2 | 0 | 0 | 0 | 0 |" in (tmp_path / "summary.md").read_text()
+
+
+def test_the_fresh_set_loads_and_covers_both_outcomes() -> None:
+    found = conv.fresh_conversations()
+    assert len(found) == 60 == len({c.id for c in found})
+    assert sum(c.expected_ticket_cents > 0 for c in found) == 31

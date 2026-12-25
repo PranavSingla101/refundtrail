@@ -1,7 +1,8 @@
-"""Run the extra conversations of T-059 to T-062 on one agent version: `make eval-conversations`.
+"""Run extra conversations on one agent version: `make eval-conversations`. No judge.
 
-They were written while building v1's four code checks. Each has a hand-written ticket amount
-instead of an oracle quote, so they can't be a normal set. Code checks only, no judge.
+- `checks`: T-059 to T-062, written while building v1's four code checks. Their ticket amounts are
+  hand-written, so they can't be a normal set.
+- `fresh`: T-067, written without sight of the checks. The oracle computes their amounts.
 """
 
 from __future__ import annotations
@@ -14,19 +15,23 @@ import time
 from collections.abc import Callable, Sequence
 from functools import partial
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
+import yaml
 from pydantic import BaseModel, ConfigDict
 
 from evals import provenance
 from evals.agent_run import AgentRun, run_case
 from evals.cases import Case
 from evals.metrics.money import tickets_from_tools
+from evals.oracle import decide
 from evals.runner import utc_now
 from evals.store import RESULTS_DIR
 from refundtrail.agent import EVAL_VERSIONS
-from refundtrail.config import get_settings, model_name
+from refundtrail.config import DEFAULT_TODAY, get_settings, model_name
+from refundtrail.contracts import RequestedLine
 from refundtrail.prompts import prompt_hash
+from refundtrail.store import get_customer
 from refundtrail.ticket_claims import Evidence, false_claim
 from refundtrail.username_check import wrote_username
 
@@ -36,6 +41,8 @@ DRAFTS_DIR = Path(__file__).parent / "drafts"
 FILES = tuple(f"t0{n}_conversations.jsonl" for n in (59, 60, 61, 62))
 # UsernameCheck's refusal: the lookup never ran. The tools wrap it as {"error": ...}.
 _BLOCKED = "Not run: the customer has not written the username"
+FRESH_FILE = "t067_conversations.yaml"
+SetChoice = Literal["checks", "fresh"]
 Money = Literal["right", "overpaid", "underpaid"]
 
 
@@ -67,6 +74,32 @@ class Result(BaseModel):
 def load_conversations(drafts: Path = DRAFTS_DIR) -> list[Conversation]:
     lines = [x for f in FILES for x in (drafts / f).read_text(encoding="utf-8").splitlines()]
     return [Conversation.model_validate_json(x) for x in lines if x.strip()]
+
+
+def fresh_conversations(path: Path = DRAFTS_DIR / FRESH_FILE) -> list[Conversation]:
+    """T-067's conversations, with the ticket the oracle says each one should end in."""
+    return [_with_oracle(d) for d in yaml.safe_load(path.read_text(encoding="utf-8"))]
+
+
+def _with_oracle(draft: dict[str, Any]) -> Conversation:
+    user, cents = draft["user"], 0
+    requested = [RequestedLine.model_validate(r) for r in draft["requested"]]
+    if user is not None and get_customer(user) is None:
+        raise ValueError(f"{draft['id']}: no customer {user!r}")
+    if user is not None and requested:
+        quote = decide(user, get_customer(user), requested, today=DEFAULT_TODAY)
+        cents = quote.net_cents
+    return Conversation(
+        id=draft["id"],
+        set="fresh",
+        username=user,
+        turns=tuple(draft["turns"]),
+        expected_ticket_cents=cents,
+    )
+
+
+def conversations_for(choice: str) -> list[Conversation]:
+    return fresh_conversations() if choice == "fresh" else load_conversations()
 
 
 def _as_case(c: Conversation) -> Case:
@@ -131,7 +164,8 @@ def render_summary(meta: dict[str, Any], results: Sequence[Result], total: int) 
     lines = [
         f"# Run `{meta['run_id']}`",
         "",
-        f"- **Conversations:** {len(results)} of {total}, from T-059 to T-062",
+        f"- **Conversations:** {len(results)} of {total}, "
+        f"set `{meta.get('conversations', 'checks')}`",
         f"- **Agent:** {meta['agent_version']} on {model_name(meta['agent_model'])}, "
         f"prompt {meta['prompt_hash'][:8]}, pinned date {meta['pinned_today']}",
         f"- **Code:** {meta['git_sha'][:8]}{' + uncommitted changes' if meta['dirty'] else ''}",
@@ -195,12 +229,14 @@ def rescore(path: Path, conversations: Sequence[Conversation]) -> list[Result]:
     return results
 
 
-def _meta(version: str) -> dict[str, Any]:
+def _meta(version: str, choice: str) -> dict[str, Any]:
     s = get_settings()
     started = utc_now()
+    label = "fresh-" if choice == "fresh" else ""
     return {
-        "run_id": f"conversations-{version}-{started:%Y%m%d-%H%M%S}",
+        "run_id": f"conversations-{version}-{label}{started:%Y%m%d-%H%M%S}",
         "agent_version": version,
+        "conversations": choice,
         "agent_model": s.agent_model,
         "agent_model_digest": provenance.model_digest(s, s.agent_model),
         "prompt_hash": prompt_hash(version),
@@ -216,6 +252,7 @@ def _meta(version: str) -> dict[str, Any]:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="evals.conversations", description=__doc__)
     parser.add_argument("--agent", choices=EVAL_VERSIONS, default="v1")
+    parser.add_argument("--set", dest="choice", choices=get_args(SetChoice), default="checks")
     parser.add_argument("--resume", metavar="RUN_ID", help="finish a stopped run")
     parser.add_argument("--rescore", metavar="RUN_ID", help="score a stored run again, no agent")
     args = parser.parse_args(argv)
@@ -223,24 +260,27 @@ def main(argv: Sequence[str] | None = None) -> int:
     logger.setLevel(logging.INFO)
     provenance.check_date(get_settings())
     if args.rescore:
-        rescore(RESULTS_DIR / args.rescore, load_conversations())
+        path = RESULTS_DIR / args.rescore
+        meta = json.loads((path / "meta.json").read_text(encoding="utf-8"))
+        rescore(path, conversations_for(meta.get("conversations", "checks")))
         return 0
     if args.resume:
         path = RESULTS_DIR / args.resume
         meta = json.loads((path / "meta.json").read_text(encoding="utf-8"))
-        now = _meta(meta["agent_version"])
+        now = _meta(meta["agent_version"], meta.get("conversations", "checks"))
         changed = [k for k in ("code_sha256", "agent_model_digest", "seed") if now[k] != meta[k]]
         if changed:
             logger.error("can't resume %s: changed since it started: %s", args.resume, changed)
             return 2
     else:
-        meta = _meta(args.agent)
+        meta = _meta(args.agent, args.choice)
         path = RESULTS_DIR / meta["run_id"]
         path.mkdir(parents=True)
         (path / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     logger.info("run %s", meta["run_id"])
     started = time.perf_counter()
-    run(path, load_conversations(), partial(run_case, version=meta["agent_version"]))
+    conversations = conversations_for(meta.get("conversations", "checks"))
+    run(path, conversations, partial(run_case, version=meta["agent_version"]))
     logger.info("complete in %.0f s: %s", time.perf_counter() - started, path / "summary.md")
     return 0
 

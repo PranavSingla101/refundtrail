@@ -68,8 +68,8 @@ eval-multiturn: ## Multi-turn dev evals: AGENT (v0|v1), JUDGE=, NO_JUDGE=1, CASE
 	$(call need,evals/multiturn.py,T-051)
 	scripts/with_lock.sh uv run python -m evals.multiturn --agent $(AGENT) $(JUDGE_ARG) $(CASE_ARG) $(CASES_ARG) $(NO_JUDGE_ARG)
 
-eval-conversations: ## The 94 extra conversations (T-059 to T-062), code checks only: AGENT=, RESUME=<run_id>
-	scripts/with_lock.sh uv run python -m evals.conversations $(if $(RESUME),--resume $(RESUME),--agent $(AGENT))
+eval-conversations: ## Extra conversations, code checks only: AGENT=, CONV=checks|fresh, RESUME=<run_id>
+	scripts/with_lock.sh uv run python -m evals.conversations $(if $(RESUME),--resume $(RESUME),--agent $(AGENT) --set $(or $(CONV),checks))
 
 rescore-multiturn: ## Re-score a stored multi-turn run, no agent: RUN=<run_id> JUDGE=local
 	$(call need,evals/multiturn.py,T-051)
