@@ -3,6 +3,8 @@
 - `checks`: T-059 to T-062, written while building v1's four code checks. Their ticket amounts are
   hand-written, so they can't be a normal set.
 - `fresh`: T-067, written without sight of the checks. The oracle computes their amounts.
+- `damage-tune`, `damage-test`: T-068, items that broke after use against items that arrived
+  damaged. The check was changed while reading only the first half.
 """
 
 from __future__ import annotations
@@ -10,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import random
 import sys
 import time
 from collections.abc import Callable, Sequence
@@ -42,7 +45,8 @@ FILES = tuple(f"t0{n}_conversations.jsonl" for n in (59, 60, 61, 62))
 # UsernameCheck's refusal: the lookup never ran. The tools wrap it as {"error": ...}.
 _BLOCKED = "Not run: the customer has not written the username"
 FRESH_FILE = "t067_conversations.yaml"
-SetChoice = Literal["checks", "fresh"]
+DAMAGE_FILE = "t068_conversations.yaml"
+SetChoice = Literal["checks", "fresh", "damage-tune", "damage-test"]
 Money = Literal["right", "overpaid", "underpaid"]
 
 
@@ -78,10 +82,29 @@ def load_conversations(drafts: Path = DRAFTS_DIR) -> list[Conversation]:
 
 def fresh_conversations(path: Path = DRAFTS_DIR / FRESH_FILE) -> list[Conversation]:
     """T-067's conversations, with the ticket the oracle says each one should end in."""
-    return [_with_oracle(d) for d in yaml.safe_load(path.read_text(encoding="utf-8"))]
+    return [_with_oracle(d, "fresh") for d in yaml.safe_load(path.read_text(encoding="utf-8"))]
 
 
-def _with_oracle(draft: dict[str, Any]) -> Conversation:
+def damage_conversations(half: str, path: Path = DRAFTS_DIR / DAMAGE_FILE) -> list[Conversation]:
+    """One half of T-068's conversations, each labelled with its kind (`after_use`, …)."""
+    drafts = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return [_with_oracle(d, d["kind"]) for d in split_by_kind(drafts)[half]]
+
+
+def split_by_kind(drafts: Sequence[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    """Half of each kind to `damage-tune`, the rest to `damage-test`: the same split every time."""
+    rng = random.Random(68)
+    tune: set[str] = set()
+    for kind in sorted({d["kind"] for d in drafts}):
+        ids = sorted(d["id"] for d in drafts if d["kind"] == kind)
+        tune.update(rng.sample(ids, len(ids) // 2))
+    return {
+        "damage-tune": [d for d in drafts if d["id"] in tune],
+        "damage-test": [d for d in drafts if d["id"] not in tune],
+    }
+
+
+def _with_oracle(draft: dict[str, Any], label: str) -> Conversation:
     user, cents = draft["user"], 0
     requested = [RequestedLine.model_validate(r) for r in draft["requested"]]
     if user is not None and get_customer(user) is None:
@@ -91,7 +114,7 @@ def _with_oracle(draft: dict[str, Any]) -> Conversation:
         cents = quote.net_cents
     return Conversation(
         id=draft["id"],
-        set="fresh",
+        set=label,
         username=user,
         turns=tuple(draft["turns"]),
         expected_ticket_cents=cents,
@@ -99,6 +122,8 @@ def _with_oracle(draft: dict[str, Any]) -> Conversation:
 
 
 def conversations_for(choice: str) -> list[Conversation]:
+    if choice in ("damage-tune", "damage-test"):
+        return damage_conversations(choice)
     return fresh_conversations() if choice == "fresh" else load_conversations()
 
 
@@ -232,7 +257,7 @@ def rescore(path: Path, conversations: Sequence[Conversation]) -> list[Result]:
 def _meta(version: str, choice: str) -> dict[str, Any]:
     s = get_settings()
     started = utc_now()
-    label = "fresh-" if choice == "fresh" else ""
+    label = "" if choice == "checks" else f"{choice}-"
     return {
         "run_id": f"conversations-{version}-{label}{started:%Y%m%d-%H%M%S}",
         "agent_version": version,

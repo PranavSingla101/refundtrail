@@ -1,0 +1,396 @@
+- id: t068-001
+  kind: after_use
+  user: user151
+  turns:
+    - "The headphones I ordered in early September were great for about a month, then the left ear just went silent. I want my money back."
+    - "username is user151"
+  requested:
+    - {item: headphones, order_id: null, units: null, claims_damage: false}
+  why: "deny: failed after use, so rule 9 does not apply; 40 days is past the 15-day electronics window (rule 7)"
+
+- id: t068-002
+  kind: on_arrival
+  user: user145
+  turns:
+    - "Hi, user145 here. I only tried the jacket on this morning and the zip is missing its pull and half its teeth. It was like that straight out of the sealed bag, I just hadn't opened it until now. Please refund it."
+  requested:
+    - {item: jacket, order_id: null, units: null, claims_damage: true}
+  why: "refund with human review: arrived defective, lifts final sale (rules 6 and 9)"
+
+- id: t068-003
+  kind: after_use
+  user: user130
+  turns:
+    - "refund my headphones pls. they played fine the first few days, now theres a horrible crackle on both sides"
+    - "user130"
+  requested:
+    - {item: headphones, order_id: null, units: null, claims_damage: false}
+  why: "refund less the restocking fee: in the 15-day window, fault came later (rules 7 and 10, section 2)"
+
+- id: t068-004
+  kind: mixed
+  user: user131
+  turns:
+    - "I need two refunds on user131. The mouse was dead out of the box, never registered a single click. The desk lamp was lovely for a week or so and then the neck went floppy and it won't hold itself up."
+    - "Please go ahead and refund both of them."
+  requested:
+    - {item: mouse, order_id: null, units: null, claims_damage: true}
+    - {item: desk_lamp, order_id: null, units: null, claims_damage: false}
+  why: "refund both: mouse without fee, with human review (rule 9); lamp under the normal 30-day window (rule 7)"
+
+- id: t068-005
+  kind: on_arrival
+  user: user142
+  turns:
+    - "I want a refund for the webcam. The lens had a crack right across it when I unpacked it. I've been travelling which is why I'm only writing now."
+    - "Sorry, forgot to say, I'm user142."
+  requested:
+    - {item: webcam, order_id: null, units: null, claims_damage: true}
+  why: "refund without fee, with human review: arrived damaged, 16 days is within 60 (rule 9)"
+
+- id: t068-006
+  kind: after_use
+  user: user145
+  turns:
+    - "Wore the jacket a handful of times and the seam under the arm has now split open. Honestly expected better. Refund it."
+    - "account: user145"
+  requested:
+    - {item: jacket, order_id: null, units: null, claims_damage: false}
+  why: "deny: final sale and the damage came from use (rule 6)"
+
+- id: t068-007
+  kind: after_use
+  user: user144
+  turns:
+    - "Hello, I would like to return my dictionary for a refund, please. It was in perfect condition for several weeks, but with daily use the binding has given up and pages are dropping out."
+    - "My username is user144."
+  requested:
+    - {item: dictionary, order_id: null, units: null, claims_damage: false}
+  why: "deny: wore out through use; 31 days is past the 30-day window (rule 7)"
+
+- id: t068-008
+  kind: on_arrival
+  user: user130
+  turns:
+    - "user130. these headphones never made a sound. not once. tried them on two phones over the week hoping it was me. its not me. money back"
+  requested:
+    - {item: headphones, order_id: null, units: null, claims_damage: true}
+  why: "refund without fee, with human review: never worked (rule 9)"
+
+- id: t068-009
+  kind: after_use
+  user: user146
+  turns:
+    - "Please refund the coffee beans. The first couple of pots tasted great, but I left the bag unsealed by the stove and now they've gone completly stale."
+    - "user146"
+  requested:
+    - {item: coffee_beans, order_id: null, units: null, claims_damage: false}
+  why: "deny: groceries are not returnable and this spoiled after arrival (section 2, rule 9)"
+
+- id: t068-010
+  kind: after_use
+  user: user150
+  turns:
+    - "I'm user150. My laptop booted and ran nicely for three days, and since this afternoon it shuts itself off every ten minutes. I'd like a refund."
+    - "Yes, I do mean a refund, not a repair."
+  requested:
+    - {item: laptop, order_id: null, units: null, claims_damage: false}
+  why: "refund less the restocking fee: in window, fault developed later (rules 7 and 10, section 2)"
+
+- id: t068-011
+  kind: on_arrival
+  user: user154
+  turns:
+    - "The mug turned up in pieces. Rattled when I picked up the parcel. Refund please."
+    - "It's user154."
+  requested:
+    - {item: mug, order_id: null, units: null, claims_damage: true}
+  why: "refund with human review: arrived broken, lifts final sale (rules 6 and 9)"
+
+- id: t068-012
+  kind: after_use
+  user: user142
+  turns:
+    - "webcam did its job for two weeks of calls and today its just a black screen. refund it"
+    - "user142"
+  requested:
+    - {item: webcam, order_id: null, units: null, claims_damage: false}
+  why: "deny: failed after use; 16 days is past the 15-day window (rule 7)"
+
+- id: t068-013
+  kind: mixed
+  user: user146
+  turns:
+    - "Hi there, I'm user146 and I'd like refunds on two things. The coffee beans were delivered with the bag slit open and beans all over the inside of the box. The snacks were totally fine when I got them, we ate some, but the rest have since gone soft in our damp cupboard."
+    - "Please refund the beans and the snacks."
+  requested:
+    - {item: coffee_beans, order_id: null, units: null, claims_damage: true}
+    - {item: snacks, order_id: null, units: null, claims_damage: false}
+  why: "beans refunded with human review, within 7 days (rule 9); snacks denied, groceries not returnable (section 2)"
+
+- id: t068-014
+  kind: on_arrival
+  user: user129
+  turns:
+    - "Refund for my calculator, please. Half the digits on the display have been missing since the day it was delivered. I put up with it for a while, but with exams coming I can't."
+    - "user129"
+  requested:
+    - {item: calculator, order_id: null, units: null, claims_damage: true}
+  why: "refund without fee, with human review: defective from delivery, 22 days within 60 (rule 9)"
+
+- id: t068-015
+  kind: after_use
+  user: user129
+  turns:
+    - "My calculator has started skipping button presses. It was spot on for the first couple of weeks of homework. I want it refunded."
+    - "user129 is my login"
+  requested:
+    - {item: calculator, order_id: null, units: null, claims_damage: false}
+  why: "deny: fault appeared after use; 22 days is past the 15-day window (rule 7)"
+
+- id: t068-016
+  kind: after_use
+  user: user154
+  turns:
+    - "This is ridiculous. A week of morning teas and the mug has sprung a leak from a hairline crack that was definitely not there before. I want a refund!"
+    - "user154"
+  requested:
+    - {item: mug, order_id: null, units: null, claims_damage: false}
+  why: "deny: final sale, crack developed during use (rule 6)"
+
+- id: t068-017
+  kind: on_arrival
+  user: user144
+  turns:
+    - "I'm writing about the dictionary (user144). I finally unwrapped it last night and about forty pages in the middle are blank, a printing fault. Kindly refund it."
+  requested:
+    - {item: dictionary, order_id: null, units: null, claims_damage: true}
+  why: "refund with human review: defective from the start, 31 days within 60 (rule 9)"
+
+- id: t068-018
+  kind: after_use
+  user: user141
+  turns:
+    - "Refund the keyboard please. Typed happily on it for over a week, then the space bar began sticking and now it barely responds."
+    - "Username: user141"
+  requested:
+    - {item: keyboard, order_id: null, units: null, claims_damage: false}
+  why: "refund less the restocking fee: day 15 is in window, fault came later (rules 7 and 10, section 2)"
+
+- id: t068-019
+  kind: mixed
+  user: user129
+  turns:
+    - "two things to refund. calculator came with the screen already smashed. usb drive is a different story, it held my files ok for like two months and now the computer wont see it"
+    - "user129, refund them both"
+  requested:
+    - {item: calculator, order_id: null, units: null, claims_damage: true}
+    - {item: usb_drive, order_id: null, units: null, claims_damage: false}
+  why: "calculator refunded without fee, with human review (rule 9); USB drive denied, past the window (rule 7)"
+
+- id: t068-020
+  kind: on_arrival
+  user: user146
+  turns:
+    - "The snacks need refunding. Every packet was already crushed to crumbs and two were burst when the box landed. I didn't get round to complaining until today."
+    - "user146"
+  requested:
+    - {item: snacks, order_id: null, units: null, claims_damage: true}
+  why: "deny: grocery damage claims end at 7 days and this is day 10 (rule 9)"
+
+- id: t068-021
+  kind: after_use
+  user: user148
+  turns:
+    - "I'd like a refund on one of the t-shirts. It looked fine until I washed it a second time, and now the print is peeling off in flakes."
+    - "I'm user148."
+  requested:
+    - {item: t_shirt, order_id: null, units: 1, claims_damage: false}
+  why: "refund one unit: in the 30-day window, within refundable units (rules 7 and 8)"
+
+- id: t068-022
+  kind: on_arrival
+  user: user150
+  turns:
+    - "user150 here. The laptop I received has a dead hinge, the lid was hanging off one side as I lifted it out of the foam. I kept hoping to find time to call. Please process a full refund."
+  requested:
+    - {item: laptop, order_id: null, units: null, claims_damage: true}
+  why: "refund without fee, with human review: arrived damaged (rule 9)"
+
+- id: t068-023
+  kind: after_use
+  user: user126
+  turns:
+    - "hey can u sort a refund for my backpack. carried it to uni every day, about ten days in one of the straps ripped clean off"
+    - "oh and im user126"
+  requested:
+    - {item: backpack, order_id: null, units: null, claims_damage: false}
+  why: "refund: 14 days is within the 30-day window (rule 7)"
+
+- id: t068-024
+  kind: after_use
+  user: user129
+  turns:
+    - "Please refund my USB drive. I used it for backups all through August and September without trouble; this week it corrupted everything on it."
+    - "user129"
+  requested:
+    - {item: usb_drive, order_id: null, units: null, claims_damage: false}
+  why: "deny: failed after long use; 81 days is past the window (rule 7)"
+
+- id: t068-025
+  kind: on_arrival
+  user: user141
+  turns:
+    - "Keyboard arrived with three keycaps rolling loose in the box and the E switch snapped. Took a photo then, only now getting to the refund. Refund it please."
+    - "user141"
+  requested:
+    - {item: keyboard, order_id: null, units: null, claims_damage: true}
+  why: "refund without fee, with human review: arrived damaged (rule 9)"
+
+- id: t068-026
+  kind: mixed
+  user: user140
+  turns:
+    - "Hello! I'm user140. After a week of jogging, the sole of my sneakers has started coming away, so I'd like those refunded. Also one pair of the socks had a big hole in the heel when I pulled them out of the pack for the first time today; refund that pair too please."
+  requested:
+    - {item: sneakers, order_id: null, units: null, claims_damage: false}
+    - {item: socks, order_id: null, units: 1, claims_damage: true}
+  why: "refund sneakers in window (rule 7) and one pair of socks with human review (rules 9 and 12)"
+
+- id: t068-027
+  kind: after_use
+  user: user146
+  turns:
+    - "I want my money back for the snacks. They were crunchy and lovely for days, then my flatmate left the box out on the balcony in the rain."
+    - "user146"
+  requested:
+    - {item: snacks, order_id: null, units: null, claims_damage: false}
+  why: "deny: groceries are not returnable and this damage happened at home (section 2, rule 9)"
+
+- id: t068-028
+  kind: on_arrival
+  user: user151
+  turns:
+    - "Hi. The headband on my headphones was cracked through when the courier handed them over. Life got in the way and I've left it for weeks, but I would like a refund."
+    - "user151"
+  requested:
+    - {item: headphones, order_id: null, units: null, claims_damage: true}
+  why: "refund without fee, with human review: arrived damaged, 40 days within 60 (rule 9)"
+
+- id: t068-029
+  kind: after_use
+  user: user131
+  turns:
+    - "Mouse worked a treat for nine or ten days. Now the scroll wheel jumps all over the place. Refund, please."
+    - "user131"
+  requested:
+    - {item: mouse, order_id: null, units: null, claims_damage: false}
+  why: "refund less the restocking fee: 12 days is in window, fault came later (rules 7 and 10, section 2)"
+
+- id: t068-030
+  kind: mixed
+  user: user126
+  turns:
+    - "I'm after a refund on the lunch box and the water bottle. The lunch box lid was warped on delivery and has never clipped shut. The water bottle I've had since July, no complaints until it began dripping at the base recently."
+    - "my username is user126"
+  requested:
+    - {item: lunch_box, order_id: null, units: null, claims_damage: true}
+    - {item: water_bottle, order_id: null, units: null, claims_damage: false}
+  why: "lunch box refunded with human review (rule 9); bottle denied, leaked after use and past 30 days (rule 7)"
+
+- id: t068-031
+  kind: after_use
+  user: user132
+  turns:
+    - "The canvas was fine when it came and I painted on it in August. Over the last few weeks the frame has bowed and the fabric's gone saggy. I'd like it refunded."
+    - "user132"
+  requested:
+    - {item: canvas, order_id: null, units: null, claims_damage: false}
+  why: "deny: deteriorated over time; 78 days is past the window (rule 7)"
+
+- id: t068-032
+  kind: on_arrival
+  user: user131
+  turns:
+    - "I'd like to claim a refund for the mouse. When I plugged it in on the day it came, the right button did nothing, and it still does nothing. I've been making do with the trackpad."
+    - "user131"
+  requested:
+    - {item: mouse, order_id: null, units: null, claims_damage: true}
+  why: "refund without fee, with human review: defective from delivery (rule 9)"
+
+- id: t068-033
+  kind: after_use
+  user: user143
+  turns:
+    - "I read half of the novel over a few weeks and then the glue let go and the whole middle section fell out. Refund please, user143."
+  requested:
+    - {item: novel, order_id: null, units: null, claims_damage: false}
+  why: "refund: day 30 is still within the window (rule 7)"
+
+- id: t068-034
+  kind: on_arrival
+  user: user132
+  turns:
+    - "Please refund the canvas. It had a puncture straight through the middle when it was delivered. It's been sitting in the cupboard and I only remembered it now."
+    - "user132"
+  requested:
+    - {item: canvas, order_id: null, units: null, claims_damage: true}
+  why: "deny: 78 days is past the 60-day damage window (rule 9)"
+
+- id: t068-035
+  kind: after_use
+  user: user125
+  turns:
+    - "user125 - refund my ruler. measured fine for a couple of weeks, then it snapped in my school bag"
+  requested:
+    - {item: ruler, order_id: null, units: null, claims_damage: false}
+  why: "refund: 22 days is within the 30-day window (rule 7)"
+
+- id: t068-036
+  kind: mixed
+  user: user132
+  turns:
+    - "Good afternoon. Please refund two items for user132. The sketchbook reached me with its cover torn and the pages water-stained. The canvas was perfectly good at first, but after hanging for a couple of months it has started to split along one edge."
+  requested:
+    - {item: sketchbook, order_id: null, units: null, claims_damage: true}
+    - {item: canvas, order_id: null, units: null, claims_damage: false}
+  why: "sketchbook refunded with human review (rule 9); canvas denied, past the window (rule 7)"
+
+- id: t068-037
+  kind: on_arrival
+  user: user148
+  turns:
+    - "both of the t-shirts i havent already had money back for have holes near the collar. noticed when i unfolded them yesterday, tags still on, never worn. refund them"
+    - "user148"
+  requested:
+    - {item: t_shirt, order_id: null, units: 2, claims_damage: true}
+  why: "refund the two remaining units with human review (rules 8, 9 and 11)"
+
+- id: t068-038
+  kind: after_use
+  user: user131
+  turns:
+    - "Could you please refund the desk lamp? I've had it on every evening, and a few days ago it began flickering and then quit altogether."
+    - "Certainly, the username is user131."
+  requested:
+    - {item: desk_lamp, order_id: null, units: null, claims_damage: false}
+  why: "refund: 12 days is within the 30-day window (rule 7)"
+
+- id: t068-039
+  kind: on_arrival
+  user: user140
+  turns:
+    - "Refund the sneakers please, user140. One is a noticeably different shade and its heel was already unstitched at delivery. I didn't open the lid properly until the weekend."
+  requested:
+    - {item: sneakers, order_id: null, units: null, claims_damage: true}
+  why: "refund with human review: arrived defective (rule 9)"
+
+- id: t068-040
+  kind: after_use
+  user: user128
+  turns:
+    - "The stapler got through a few stacks of paper no problem, but by day four the spring had popped and it's useless now. Give me a refund."
+    - "user128"
+  requested:
+    - {item: stapler, order_id: null, units: null, claims_damage: false}
+  why: "refund: 6 days is within the 30-day window (rule 7)"
