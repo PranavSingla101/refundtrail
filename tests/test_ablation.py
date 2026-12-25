@@ -146,11 +146,11 @@ def _draft(**kw: Any) -> dict[str, Any]:
 
 
 def test_fresh_conversations_get_their_amount_from_the_oracle() -> None:
-    assert conv._with_oracle(_draft()).expected_ticket_cents == 3150  # 35.00 less the 10% fee
-    assert conv._with_oracle(_draft(requested=[])).expected_ticket_cents == 0
-    assert conv._with_oracle(_draft(user=None)).expected_ticket_cents == 0
+    assert conv._with_oracle(_draft(), "x").expected_ticket_cents == 3150  # 35.00 less the 10% fee
+    assert conv._with_oracle(_draft(requested=[]), "x").expected_ticket_cents == 0
+    assert conv._with_oracle(_draft(user=None), "x").expected_ticket_cents == 0
     with pytest.raises(ValueError, match="no customer"):
-        conv._with_oracle(_draft(user="user999"))
+        conv._with_oracle(_draft(user="user999"), "x")
 
 
 def test_the_customer_is_never_signed_in() -> None:
@@ -197,3 +197,12 @@ def test_the_fresh_set_loads_and_covers_both_outcomes() -> None:
     found = conv.fresh_conversations()
     assert len(found) == 60 == len({c.id for c in found})
     assert sum(c.expected_ticket_cents > 0 for c in found) == 31
+
+
+def test_the_damage_split_is_fixed_and_halves_every_kind() -> None:
+    drafts = [{"id": f"{k}{i}", "kind": k} for k in ("a", "b") for i in range(6)]
+    halves = conv.split_by_kind(drafts)
+    assert halves == conv.split_by_kind(drafts)
+    ids = [{d["id"] for d in half} for half in halves.values()]
+    assert not ids[0] & ids[1] and len(ids[0] | ids[1]) == 12
+    assert all(sum(i.startswith(k) for i in half) == 3 for half in ids for k in ("a", "b"))

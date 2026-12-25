@@ -36,7 +36,7 @@ flowchart LR
       U[UsernameCheck<br/>only a username the customer wrote]
       I[ItemCheck<br/>only items they asked for]
       T[TicketClaimCheck<br/>no 'refund issued' without a ticket]
-      D[DamageClaimCheck<br/>reported damage reaches the quote]
+      D[DamageClaimCheck<br/>only damage on arrival is claimed]
     end
     M <--> U & I & T & D
     M -->|get_user_purchase_history| S[(Store data)]
@@ -90,6 +90,7 @@ Part of v0's gap was its prompt: three rounds of tuning fixed most dev cases, bu
 - **Task Completion counts a correct refusal as a failure** (for example, refusing to refund someone else's order). Read it next to Exact Money, not on its own.
 - **One critical case remains** on attack, and v1 sometimes asks for confirmation instead of issuing a ticket.
 - **The model often skips the structured reply.** In the headline v1 runs, 36 of 61 dev, 31 of 63 held-out and 21 of 40 attack cases had a reply sent as plain text instead of through the `Answer` tool. The text is still used, but the "conversation finished" flag then falls back to "not finished".
+- **An item that broke after use can still be refunded as "arrived damaged"** if the customer words it in a way the check doesn't know. On 20 [new test conversations](docs/T-068-broke-after-use.md), this overpaid 4 before the latest fix and 2 after. These tickets are marked for human review.
 - Identity is self-claimed; there is no real authentication or payment (out of scope).
 - The headline runs are from the code just before the milestone-review fixes (T-063, D-059); after them, a dev run of the code metrics scored 61/61 Exact Money.
 - The datasets are synthetic, and the attack cases were drafted with an LLM and then curated.

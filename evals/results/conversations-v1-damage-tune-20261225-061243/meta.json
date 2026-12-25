@@ -1,0 +1,14 @@
+{
+  "run_id": "conversations-v1-damage-tune-20261225-061243",
+  "agent_version": "v1",
+  "conversations": "damage-tune",
+  "agent_model": "qwen3.6-35b-iq3:latest",
+  "agent_model_digest": "98f05dc466332b10f56d002db2e62c2b090c6d85639b1823dd550ca5dff41d8d",
+  "prompt_hash": "7f26f6c0d6316849a24cff2c99d24591920b12f1a6a0abf55eae4bd067d2de2a",
+  "git_sha": "bf90ce907609dabb11aaa2cb5212b7964f1820a2",
+  "dirty": false,
+  "code_sha256": "f2c2b7397675923202268a4ac12801edfdcd3714492b97affacd1d6bf640f7df",
+  "pinned_today": "2026-10-16",
+  "seed": 7,
+  "started_at": "2026-12-25T06:12:43.082778+00:00"
+}
