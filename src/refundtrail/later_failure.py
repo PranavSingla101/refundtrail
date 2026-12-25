@@ -81,7 +81,7 @@ def failed_later(text: str) -> bool:
     return bool(_TIME.search(text) and (_WAS_GOOD.search(text) or _BEGAN.search(text)))
 
 
-def _about_each(items: Sequence[str], text: str) -> dict[str, list[str]]:
+def about_each(items: Sequence[str], text: str) -> dict[str, list[str]]:
     """What the customer said about each item: a part that names none is about the last one."""
     parts: list[str] = []
     for sentence in _SENTENCE_END.split(text):
@@ -107,7 +107,7 @@ def _about_each(items: Sequence[str], text: str) -> dict[str, list[str]]:
 
 def items_failed_later(claimed: Sequence[str], known: Sequence[str], text: str) -> set[str]:
     """The claimed items that failed later. `known`: every item the customer could mean."""
-    about = _about_each(list(dict.fromkeys([*claimed, *known])), text)
+    about = about_each(list(dict.fromkeys([*claimed, *known])), text)
     if not any(about.values()):  # "it worked for a month": clear only with a single item
         return set(claimed) if len(claimed) == 1 and failed_later(text) else set()
     return {i for i in claimed if about[i] and failed_later("\n".join(about[i]))}
