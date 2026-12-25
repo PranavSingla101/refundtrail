@@ -14,6 +14,13 @@ Entry format:
 
 ---
 
+## 2026-12-25 · post-1.0 · T-067: fresh conversations, benefit of the four checks not shown
+- **Done:** 60 conversations written without sight of the checks, amounts from the oracle (D-063); `v1` and `v1-nochecks` run once each with `CONV=fresh`. Write-up: `docs/T-067-fresh-conversations.md`.
+- **Scores (right money):** `v1-nochecks` 57/60, `v1` 58/60; 1 better, 0 worse, p = 1.0. False claims 1 → 0, invented usernames looked up 6 → 0 (partly by design).
+- **Reading:** the set was too easy to show a benefit; it doesn't show the checks are useless either.
+- **Open issues:** `DamageClaimCheck` let through an item that failed after a month's use (`t067-053`); the agent asks for confirmation of an explicit request (`t067-051`). Neither changed because of this run.
+- **Waiting on user (⚠️):** merge and push.
+
 ## 2026-12-25 · post-1.0 · T-066: ablation, what made v1 better
 - **Done:** two eval-only versions, `v0-tuned` (3 prompt attempts, dev only) and `v1-nochecks`; `make eval-conversations` for the 94 extra conversations (D-062). Write-up: `docs/T-066-ablation.md`.
 - **Scores (right money, v0 / v0-tuned / v1-nochecks / v1, one run each, no judge):** dev 51 / 59 / 61 / 61; multi-turn 5 / 9 / 9 / 10; extra conversations 49 / 62 / 71 / 91, of which unseen 13 / 14 / 20 / 24.

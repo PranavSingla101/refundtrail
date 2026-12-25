@@ -80,7 +80,9 @@ v1 changed the prompt, the policy engine and the checks at once, so an [ablation
 | Extra conversations (94) | 49 | 62 | 71 | 91 |
 | of those, not used to build the checks (26) | 13 | 14 | 20 | 24 |
 
-Part of v0's gap was its prompt: three rounds of tuning fixed most dev cases, but not the last wrong refund, and barely helped on the 26 new conversations. The policy engine gets the amounts right; the checks handle customers who are vague or give no username. The 94 conversations were written while building those checks, so they favour v1.
+Part of v0's gap was its prompt: three rounds of tuning fixed most dev cases, but not the last wrong refund, and barely helped on the 26 new conversations. The policy engine gets the amounts right; on the 94 conversations, the checks help with customers who are vague or give no username. Those conversations were written while building the checks, so they favour v1.
+
+**A fairer test didn't show that the checks help.** On [60 fresh conversations](docs/T-067-fresh-conversations.md), written by an agent that never saw the checks, v1 got the money right in 57 without them and 58 with them (p = 1.0). Only 3 were wrong to begin with, so the set was too easy to settle it either way.
 
 ## Known limits
 
