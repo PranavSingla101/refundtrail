@@ -94,3 +94,12 @@ def test_a_later_number_replaces_an_earlier_one() -> None:
         "user140. Refund one pair of socks.\nActually, 2 pairs of socks please.",
     )
     assert '"units": 2 for socks' in model.seen[2][-1].content
+
+
+def test_the_new_conversations_have_their_amounts() -> None:
+    from evals.conversations import quantity_conversations
+
+    amounts = {c.id: c.expected_ticket_cents for c in quantity_conversations()}
+    assert len(amounts) == 16
+    assert amounts["t069-001"] == 6500  # sneakers and one pair of socks
+    assert amounts["t069-015"] == 2400  # asks for 3 t-shirts, one is already refunded
