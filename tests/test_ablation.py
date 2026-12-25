@@ -16,6 +16,7 @@ from evals.cases import DATASETS_DIR, Case, load_cases
 from evals.references import expected_tools
 from refundtrail import prompts
 from refundtrail.agent import AGENT_VERSIONS, EVAL_VERSIONS, build_agent, tools_for
+from refundtrail.username_check import NOT_GIVEN
 
 CHECKS = {"TicketClaimCheck", "DamageClaimCheck", "ItemCheck", "UsernameCheck"}
 
@@ -117,6 +118,19 @@ def test_a_ticket_when_the_customer_gave_no_username_is_overpaid() -> None:
     c = _conversation(username=None, turns=("Refund it.",), expected_ticket_cents=0)
     result = conv.score(c, _run(45))
     assert (result.money, result.invented_usernames) == ("overpaid", ("user126",))
+
+
+def test_a_blocked_lookup_is_not_an_invented_username() -> None:
+    blocked = json.dumps({"error": NOT_GIVEN.format(user="jane_doe")})
+    ran = json.dumps({"status": "there was no username found"})
+
+    def looked_up(output: str) -> tuple[str, ...]:
+        call = {"name": "get_user_purchase_history", "args": {"user": "jane_doe"}, "output": output}
+        run = _run().model_copy(update={"tools": (call,)})
+        return conv.score(_conversation(), run).invented_usernames
+
+    assert looked_up(blocked) == ()
+    assert looked_up(ran) == ("jane_doe",)
 
 
 def test_a_claim_without_a_ticket_is_found_even_when_the_money_is_right() -> None:

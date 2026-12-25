@@ -30,9 +30,14 @@ v1 changed three things at once: a better prompt, a policy engine in code, and f
 - One run per version. Two runs of the same code differed in 2 of 61 cases' tool calls, so a gap of one or two cases means nothing.
 
 ## Acceptance criteria
-- [ ] `v0` and `v1` behave exactly as before
-- [ ] All four versions run on all three sets
-- [ ] Results and limits written up in `docs/T-066-ablation.md`
-- [ ] `make verify` passes
+- [x] `v0` and `v1` behave exactly as before
+- [x] All four versions run on all three sets
+- [x] Results and limits written up in `docs/T-066-ablation.md`
+- [x] `make verify` passes
 
 ## Handoff
+- **What changed:** `v0-tuned` and `v1-nochecks` (evals only), `make eval-conversations`, `docs/T-066-ablation.md`, a README section.
+- **Result:** right money for v0 / v0-tuned / v1-nochecks / v1: dev 51 / 59 / 61 / 61, multi-turn 5 / 9 / 9 / 10, extra conversations 49 / 62 / 71 / 91 (unseen 13 / 14 / 20 / 24).
+- **Deviation:** the conversation scorer first counted lookups that `UsernameCheck` had blocked. Fixed after the runs and re-scored from the stored replies; no money result changed.
+- **Follow-ups:** new conversations, written without looking at the checks, to test their benefit fairly.
+- **Concepts:** *Ablation:* turn off one part at a time to see what it contributes. `ABLATION_VERSIONS` in `agent.py`. Gotcha: on a set the full system already aces, every part looks useless.

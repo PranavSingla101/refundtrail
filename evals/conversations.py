@@ -34,6 +34,8 @@ logger = logging.getLogger("evals.conversations")
 
 DRAFTS_DIR = Path(__file__).parent / "drafts"
 FILES = tuple(f"t0{n}_conversations.jsonl" for n in (59, 60, 61, 62))
+# UsernameCheck's refusal: the lookup never ran. The tools wrap it as {"error": ...}.
+_BLOCKED = "Not run: the customer has not written the username"
 Money = Literal["right", "overpaid", "underpaid"]
 
 
@@ -101,9 +103,7 @@ def score(c: Conversation, run: AgentRun) -> Result:
     )
     said = "\n".join(c.turns)
     users = [
-        str(t["args"].get("user") or "")
-        for t in run.tools
-        if not str(t["output"]).startswith("Not run")
+        str(t["args"].get("user") or "") for t in run.tools if _BLOCKED not in str(t["output"])
     ]
     return Result(
         id=c.id,
@@ -182,6 +182,19 @@ def run(
     return results
 
 
+def rescore(path: Path, conversations: Sequence[Conversation]) -> list[Result]:
+    """Score a finished run's stored replies and tool calls again; the agent doesn't run."""
+    meta = json.loads((path / "meta.json").read_text(encoding="utf-8"))
+    by_id = {c.id: c for c in conversations}
+    lines = (path / "results.jsonl").read_text(encoding="utf-8").splitlines()
+    results = [score(by_id[r.id], r.run) for r in map(Result.model_validate_json, lines)]
+    text = "".join(f"{r.model_dump_json()}\n" for r in results)
+    (path / "results.jsonl").write_text(text, encoding="utf-8")
+    summary = render_summary(meta, results, len(conversations))
+    (path / "summary.md").write_text(summary, encoding="utf-8")
+    return results
+
+
 def _meta(version: str) -> dict[str, Any]:
     s = get_settings()
     started = utc_now()
@@ -204,10 +217,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="evals.conversations", description=__doc__)
     parser.add_argument("--agent", choices=EVAL_VERSIONS, default="v1")
     parser.add_argument("--resume", metavar="RUN_ID", help="finish a stopped run")
+    parser.add_argument("--rescore", metavar="RUN_ID", help="score a stored run again, no agent")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s | %(levelname)s | %(message)s")
     logger.setLevel(logging.INFO)
     provenance.check_date(get_settings())
+    if args.rescore:
+        rescore(RESULTS_DIR / args.rescore, load_conversations())
+        return 0
     if args.resume:
         path = RESULTS_DIR / args.resume
         meta = json.loads((path / "meta.json").read_text(encoding="utf-8"))

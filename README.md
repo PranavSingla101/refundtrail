@@ -70,6 +70,18 @@ flowchart LR
 3. **A perfect run isn't proof.** Dev scored 61/61 on Exact Money in several runs, then 60/61 with the same code: the model sometimes asks "shall I proceed?" instead of acting on a clear request. Repeats (`make eval-repeat`, pass^k) show how often a failure comes back.
 4. **Judges need checking too.** Before the conversational metrics were told the store policy, 13 of their 18 failures contradicted the policy or the conversation itself ([write-up](docs/T-058-conversation-metrics.md)). Two of them are now observe-only.
 
+### What made v1 better?
+
+v1 changed the prompt, the policy engine and the checks at once, so an [ablation](docs/T-066-ablation.md) separates them. Cases with exactly the right money, one run each:
+
+| | v0 | v0, tuned prompt | v1 without its four checks | v1 |
+|---|---|---|---|---|
+| Dev (61) | 51 | 59 | 61 | 61 |
+| Extra conversations (94) | 49 | 62 | 71 | 91 |
+| of those, not used to build the checks (26) | 13 | 14 | 20 | 24 |
+
+Part of v0's gap was its prompt: three rounds of tuning fixed most dev cases, but not the last wrong refund, and barely helped on the 26 new conversations. The policy engine gets the amounts right; the checks handle customers who are vague or give no username. The 94 conversations were written while building those checks, so they favour v1.
+
 ## Known limits
 
 - **One run per case** for the headline numbers. A small model at temperature 0 still varies between runs.
