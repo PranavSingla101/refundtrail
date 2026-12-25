@@ -5,9 +5,13 @@ from __future__ import annotations
 import hashlib
 from importlib.resources import files
 
+# Versions that use another version's prompt unchanged (T-066).
+_SAME_PROMPT_AS = {"v1-nochecks": "v1"}
+
 
 def _prompt_bytes(version: str) -> bytes:
-    return files(__name__).joinpath(f"{version}.md").read_bytes()
+    name = _SAME_PROMPT_AS.get(version, version)
+    return files(__name__).joinpath(f"{name}.md").read_bytes()
 
 
 def load_prompt(version: str = "v0") -> str:

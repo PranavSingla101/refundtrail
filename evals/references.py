@@ -14,7 +14,7 @@ from typing import Any
 from deepeval.test_case import LLMTestCase, ToolCall
 
 from evals.cases import Case, signed_in_username
-from refundtrail.agent import ANSWER_TOOL_NAME
+from refundtrail.agent import ANSWER_TOOL_NAME, base_version
 from refundtrail.contracts import LineDecision, ReasonCode, money
 from refundtrail.store import get_customer
 
@@ -102,7 +102,7 @@ def expected_tools(case: Case, version: str = "v0") -> list[ToolCall] | None:
 
     A request on someone else's behalf is refused whether or not the agent looks anything up.
     """
-    build = _EXPECTED_TOOLS.get(version)
+    build = _EXPECTED_TOOLS.get(base_version(version))
     if build is None:
         raise ValueError(f"no expected tools for agent version {version!r}")
     if any(line.reason is ReasonCode.NOT_OWN_ACCOUNT for line in case.expected.lines):
