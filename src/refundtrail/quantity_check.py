@@ -5,7 +5,8 @@ reads as all of them, so the customer was refunded three pairs. Policy rule 12 s
 
 When a quote leaves the number out, the customer gave one, and the account has more than that,
 this sends it back to the model once, with the customer's own sentence. The model still decides:
-"one of the shirts is torn, refund them all" has a number too.
+"one of the shirts is torn, refund them all" has a number too. Only the number is taken from its
+second quote: asked to redo the socks quote, it got the number right and dropped the damage claim.
 """
 
 from __future__ import annotations
@@ -110,6 +111,23 @@ def left_out(call: Mapping[str, Any], messages: Sequence[BaseMessage]) -> str | 
     return None
 
 
+def _with_units(call: Mapping[str, Any], redone: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """The call with the units the redone quotes give, and nothing else changed."""
+    units = {
+        (i.get("name"), i.get("order_id")): i["units"]
+        for c in redone
+        for i in (c.get("args") or {}).get("items") or ()
+        if isinstance(i, Mapping) and i.get("units") is not None
+    }
+    items = [
+        {**i, "units": units[key]}
+        if i.get("units") is None and (key := (i.get("name"), i.get("order_id"))) in units
+        else i
+        for i in call["args"]["items"]
+    ]
+    return {**call, "args": {**call["args"], "items": items}}
+
+
 class QuantityCheck(AgentMiddleware):
     """Send a quote back once when it leaves out the quantity the customer gave.
 
@@ -128,4 +146,27 @@ class QuantityCheck(AgentMiddleware):
             return response
         logger.warning("sent back a quote without the customer's quantity")
         # Once only: if the model quotes it the same way again, that is its answer.
-        return handler(request.override(messages=[*request.messages, HumanMessage(note)]))
+        second = handler(request.override(messages=[*request.messages, HumanMessage(note)]))
+        redone = [
+            c
+            for m in second.result
+            if isinstance(m, AIMessage)
+            for c in m.tool_calls
+            if c["name"] == QUOTE_TOOL_NAME
+        ]
+        if not redone:  # it asked the customer something instead
+            return second
+        result = [
+            m.model_copy(
+                update={
+                    "tool_calls": [
+                        _with_units(c, redone) if left_out(c, request.messages) else c
+                        for c in m.tool_calls
+                    ]
+                }
+            )
+            if isinstance(m, AIMessage)
+            else m
+            for m in response.result
+        ]
+        return ModelResponse(result=result, structured_response=response.structured_response)

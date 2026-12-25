@@ -103,3 +103,19 @@ def test_the_new_conversations_have_their_amounts() -> None:
     assert len(amounts) == 16
     assert amounts["t069-001"] == 6500  # sneakers and one pair of socks
     assert amounts["t069-015"] == 2400  # asks for 3 t-shirts, one is already refunded
+
+
+def test_only_the_number_is_taken_from_the_second_quote() -> None:
+    """Redoing the quote, the model dropped the damage claim, and with it the human review."""
+    torn = {"name": "socks", "claims_damage": True}
+    script = [_history(), _quote(SNEAKERS, torn), _quote(ONE), AIMessage("ok")]
+    ran, _reply, _model = _run(
+        script, "user140. Refund the sneakers. One pair of socks arrived torn, refund that pair."
+    )
+    assert [(q["total_refund"], q["needs_human_review"]) for q in ran] == [("$65.00", True)]
+
+
+def test_a_question_instead_of_a_quote_reaches_the_customer() -> None:
+    script = [_history(), _quote(SOCKS), AIMessage("Which pair?")]
+    ran, reply, _model = _run(script, "user140. Refund one pair of socks.")
+    assert (ran, reply) == ([], "Which pair?")
