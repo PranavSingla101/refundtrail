@@ -29,6 +29,10 @@ from refundtrail.tools.v1 import QuoteBook, record_declined
 from refundtrail.username_check import UsernameCheck
 
 AGENT_VERSIONS: tuple[str, ...] = ("v0", "v1")
+# Only for evals (T-066): each changes one part of a real version, to measure what that part does.
+# v0-tuned is v0 with a better prompt; v1-nochecks is v1 without its four code checks.
+ABLATION_VERSIONS: tuple[str, ...] = ("v0-tuned", "v1-nochecks")
+EVAL_VERSIONS: tuple[str, ...] = AGENT_VERSIONS + ABLATION_VERSIONS
 
 # create_agent delivers the structured output as a final tool call with this name (ToolStrategy,
 # because ChatOllama has no provider profile). Filter it out of anything that counts tool calls.
@@ -53,6 +57,11 @@ DECLINED_BY_STAFF = (
     "Staff declined this refund, so no ticket was issued. Tell the customer that the refund was "
     "declined by staff. Do not call issue_refund_ticket again for it."
 )
+
+
+def base_version(version: str) -> str:
+    """The real version whose tools `version` uses: itself, or what an ablation is based on."""
+    return version.split("-")[0] if version in ABLATION_VERSIONS else version
 
 
 class Answer(BaseModel):
@@ -95,11 +104,12 @@ def tools_for(
     ignores it: its ticket tool keeps no store. `signed_in_as` binds v1 tools to one username
     (D-051); v0 ignores it too, and `approved` and `book` (see `make_v1_tools`).
     """
-    if version == "v0":
+    base = base_version(version)
+    if base == "v0":
         return list(V0_TOOLS)
-    if version == "v1":
+    if base == "v1":
         return make_v1_tools(ticket_store, signed_in_as=signed_in_as, approved=approved, book=book)
-    raise ValueError(f"unknown agent version {version!r}; expected one of {AGENT_VERSIONS}")
+    raise ValueError(f"unknown agent version {version!r}; expected one of {EVAL_VERSIONS}")
 
 
 def _quote_total(messages: Sequence[Any], quote_id: Any) -> str | None:
@@ -196,7 +206,7 @@ def build_agent(
     `seed` overrides `Settings.agent_seed` when `model` is None (used for per-repeat runs).
     """
     if approval is None:
-        approval = version == "v1"
+        approval = base_version(version) == "v1"
     store = ticket_store if ticket_store is not None else TicketStore()
     book = QuoteBook()
     tools = tools_for(

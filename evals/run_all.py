@@ -25,7 +25,7 @@ from evals.judges import (
 )
 from evals.runner import RunAgent, Status, execute, utc_now
 from evals.store import RESULTS_DIR, RunStore
-from refundtrail.agent import AGENT_VERSIONS
+from refundtrail.agent import EVAL_VERSIONS
 from refundtrail.config import Settings, get_settings
 from refundtrail.contracts import RunMeta
 from refundtrail.prompts import prompt_hash
@@ -221,7 +221,7 @@ def _args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--resume", metavar="RUN_ID", help="finish a stopped run")
     parser.add_argument(
         "--agent",
-        choices=AGENT_VERSIONS,
+        choices=EVAL_VERSIONS,
         default="v0",
         help="agent version: tools and prompt (a resume uses the run's own)",
     )

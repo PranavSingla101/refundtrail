@@ -58,7 +58,7 @@ from evals.runner import (
 from evals.scoring import build_metrics, build_test_case, error_row, score
 from evals.severity import EXACT_MONEY, ORDER
 from evals.store import RESULTS_DIR, RunStore
-from refundtrail.agent import AGENT_VERSIONS, ANSWER_TOOL_NAME, build_agent, extract_answer
+from refundtrail.agent import ANSWER_TOOL_NAME, EVAL_VERSIONS, build_agent, extract_answer
 from refundtrail.config import DEFAULT_TODAY, Settings, get_settings
 from refundtrail.contracts import MetricScore, RequestedLine, RunMeta, Severity
 from refundtrail.prompts import prompt_hash
@@ -831,7 +831,7 @@ def _positive(text: str) -> int:
 
 def _args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="evals.multiturn", description=__doc__)
-    parser.add_argument("--agent", choices=AGENT_VERSIONS, default="v0")
+    parser.add_argument("--agent", choices=EVAL_VERSIONS, default="v0")
     parser.add_argument("--judge", help='"local" or a model name (default: JUDGE_MODEL)')
     parser.add_argument("--no-judge", action="store_true", help="score code metrics only")
     parser.add_argument("--limit", type=_positive, help="only the first N cases")

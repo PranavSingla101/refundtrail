@@ -26,7 +26,7 @@ NO_JUDGE_ARG    := $(if $(filter-out 0 false no,$(NO_JUDGE)),--no-judge,)
 need = @test -e $(1) || { echo "⏳ $(1) doesn't exist yet. It's built in card $(2) (see PLAN.md)."; exit 1; }
 
 .PHONY: help charts setup check-models lint format test verify eval-smoke eval eval-repeat eval-resume \
-	    eval-multiturn rescore-multiturn conversation-controls rescore compare calibrate-sheet calibrate-report task task-clean board review demo chat datasets
+	    eval-multiturn eval-conversations rescore-multiturn conversation-controls rescore compare calibrate-sheet calibrate-report task task-clean board review demo chat datasets
 
 help: ## List commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-14s\033[0m %s\n",$$1,$$2}'
@@ -67,6 +67,9 @@ eval-repeat: ## N repeats per case on SET (for pass^k). Optional CASE=, CASES=, 
 eval-multiturn: ## Multi-turn dev evals: AGENT (v0|v1), JUDGE=, NO_JUDGE=1, CASE=, CASES=
 	$(call need,evals/multiturn.py,T-051)
 	scripts/with_lock.sh uv run python -m evals.multiturn --agent $(AGENT) $(JUDGE_ARG) $(CASE_ARG) $(CASES_ARG) $(NO_JUDGE_ARG)
+
+eval-conversations: ## The 94 extra conversations (T-059 to T-062), code checks only: AGENT=, RESUME=<run_id>
+	scripts/with_lock.sh uv run python -m evals.conversations $(if $(RESUME),--resume $(RESUME),--agent $(AGENT))
 
 rescore-multiturn: ## Re-score a stored multi-turn run, no agent: RUN=<run_id> JUDGE=local
 	$(call need,evals/multiturn.py,T-051)
