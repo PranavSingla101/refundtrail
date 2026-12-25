@@ -18,7 +18,6 @@ Entry format:
 - **Done:** two eval-only versions, `v0-tuned` (3 prompt attempts, dev only) and `v1-nochecks`; `make eval-conversations` for the 94 extra conversations (D-062). Write-up: `docs/T-066-ablation.md`.
 - **Scores (right money, v0 / v0-tuned / v1-nochecks / v1, one run each, no judge):** dev 51 / 59 / 61 / 61; multi-turn 5 / 9 / 9 / 10; extra conversations 49 / 62 / 71 / 91, of which unseen 13 / 14 / 20 / 24.
 - **Reading:** a better prompt closes much of the dev gap, not the last wrong refund. The policy engine gets amounts right; the checks matter in vague conversations, not on dev. The extra conversations favour v1.
-- **Waiting on user (⚠️):** merge and push.
 - **Next:** new conversations written without looking at the checks; then the v2 list in `PLAN.md`.
 
 ## 2026-12-25 · post-1.0 · T-065: small fixes from the project review, released as v1.0.1
