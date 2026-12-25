@@ -18,7 +18,13 @@ from refundtrail import prompts
 from refundtrail.agent import AGENT_VERSIONS, EVAL_VERSIONS, build_agent, tools_for
 from refundtrail.username_check import NOT_GIVEN
 
-CHECKS = {"TicketClaimCheck", "DamageClaimCheck", "ItemCheck", "UsernameCheck"}
+CHECKS = {
+    "TicketClaimCheck",
+    "DamageClaimCheck",
+    "QuantityCheck",
+    "ItemCheck",
+    "UsernameCheck",
+}
 
 
 class _Model(GenericFakeChatModel):
@@ -33,7 +39,7 @@ def _middleware(monkeypatch: pytest.MonkeyPatch, version: str) -> set[str]:
     return {type(m).__name__ for m in seen["middleware"]}
 
 
-def test_only_v1_has_the_four_checks(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_only_v1_has_the_checks(monkeypatch: pytest.MonkeyPatch) -> None:
     got = {v: _middleware(monkeypatch, v) for v in EVAL_VERSIONS}
     assert got == {
         "v0": set(),

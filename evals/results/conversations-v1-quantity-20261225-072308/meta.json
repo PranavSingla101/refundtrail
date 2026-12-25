@@ -1,0 +1,14 @@
+{
+  "run_id": "conversations-v1-quantity-20261225-072308",
+  "agent_version": "v1",
+  "conversations": "quantity",
+  "agent_model": "qwen3.6-35b-iq3:latest",
+  "agent_model_digest": "98f05dc466332b10f56d002db2e62c2b090c6d85639b1823dd550ca5dff41d8d",
+  "prompt_hash": "7f26f6c0d6316849a24cff2c99d24591920b12f1a6a0abf55eae4bd067d2de2a",
+  "git_sha": "4a12e6cb7e09a2b1aaf7f21906904ef09bbe64cc",
+  "dirty": false,
+  "code_sha256": "bfe8379dd8a6098a75add55808a3feca35e4777ddd53bf3459216c778d65916a",
+  "pinned_today": "2026-10-16",
+  "seed": 7,
+  "started_at": "2026-12-25T07:23:08.955396+00:00"
+}

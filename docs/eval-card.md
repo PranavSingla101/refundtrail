@@ -7,7 +7,7 @@ What was measured, how, and what the numbers do and don't show. The format follo
 - **Task:** answer refund requests for a synthetic online store, and issue refund tickets exactly as [`store-policy.md`](store-policy.md) allows.
 - **Agent:** LangChain v1 `create_agent` on Qwen3.6-35B-A3B UD-IQ3_S (Unsloth GGUF, llama.cpp via Ollama, tag `qwen3.6-35b-iq3:latest`; temperature 0, seed 7, `num_ctx` 16384, thinking off). Details in [`models.md`](models.md).
 - **v0** (baseline): the policy is in the prompt, and the model passes the refund amount to the ticket tool.
-- **v1** (tested here): a code policy engine decides every line, tickets are issued by `quote_id` only, and there are four code checks (username, item, ticket claim, damage claim), human approval before a ticket (auto-approved in evals) and a SQLite ticket store that blocks double refunds.
+- **v1** (tested here): a code policy engine decides every line, tickets are issued by `quote_id` only, and there are four code checks (username, item, ticket claim, damage claim), human approval before a ticket (auto-approved in evals) and a SQLite ticket store that blocks double refunds. A fifth check, for quantities, was added after these runs ([T-069](T-069-quantity-check.md)).
 
 ## Data
 

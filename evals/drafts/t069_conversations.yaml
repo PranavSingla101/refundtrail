@@ -1,0 +1,157 @@
+- id: t069-001
+  kind: some
+  user: user140
+  turns:
+    - "Hi, I'm user140. Please refund the sneakers, and also one pair of the socks. I'm keeping the other two pairs."
+  requested:
+    - {item: sneakers, order_id: null, units: 1, claims_damage: false}
+    - {item: socks, order_id: null, units: 1, claims_damage: false}
+  why: "Refund the sneakers and 1 of 3 socks only; partial request (rule 12)"
+
+- id: t069-002
+  kind: all
+  user: user140
+  turns:
+    - "user140 here. one of the socks showed up with a hole in it but honestly just take all 3 pairs back and refund them"
+  requested:
+    - {item: socks, order_id: null, units: null, claims_damage: true}
+  why: "Refund all 3 socks, held for human review because of the damage claim (rules 9, 12)"
+
+- id: t069-003
+  kind: some
+  user: user148
+  turns:
+    - "refund 1 tshirt. user148"
+  requested:
+    - {item: t_shirt, order_id: null, units: 1, claims_damage: false}
+  why: "Refund 1 t-shirt although 2 are refundable (rules 8, 12)"
+
+- id: t069-004
+  kind: some
+  user: user140
+  turns:
+    - "I need to send some stuff back from my last order."
+    - "Username is user140. It's the Sneakers, plus TWO pairs of the socks. The third pair stays with me."
+  requested:
+    - {item: sneakers, order_id: null, units: 1, claims_damage: false}
+    - {item: socks, order_id: null, units: 2, claims_damage: false}
+  why: "Refund the sneakers and 2 of 3 socks (rule 12)"
+
+- id: t069-005
+  kind: all
+  user: user148
+  turns:
+    - "Hello, my username is user148. I bought three t-shirts on the 9th and I know one of them has already been refunded. Please refund both of the ones that are left."
+  requested:
+    - {item: t_shirt, order_id: null, units: null, claims_damage: false}
+  why: "Refund the 2 remaining t-shirts; the refunded unit is not paid again (rules 8, 11)"
+
+- id: t069-006
+  kind: some
+  user: user148
+  turns:
+    - "I'd like to return a t-shirt I ordered, please."
+    - "Sure, it's user148. Just the one shirt, I'm hanging on to the rest."
+  requested:
+    - {item: t_shirt, order_id: null, units: 1, claims_damage: false}
+  why: "Refund 1 t-shirt, the others are kept (rule 12)"
+
+- id: t069-007
+  kind: some
+  user: user140
+  turns:
+    - "ugh two of the three pairs of socks arrived with the seams split. refund those two. the third one is fine so im keeping it"
+    - "my user is user140. also return the sneakers while youre at it, nothing wrong with them i just dont want them"
+  requested:
+    - {item: socks, order_id: null, units: 2, claims_damage: true}
+    - {item: sneakers, order_id: null, units: 1, claims_damage: false}
+  why: "Refund 2 of 3 socks as damaged with human review, plus the sneakers as a normal return (rules 9, 12)"
+
+- id: t069-008
+  kind: all
+  user: user140
+  turns:
+    - "I paid $5 a pair for socks on October 6 and I want my money back for every single pair. Username: user140"
+  requested:
+    - {item: socks, order_id: null, units: null, claims_damage: false}
+  why: "Refund all 3 socks; the price and date are not quantities (rules 8, 10)"
+
+- id: t069-009
+  kind: some
+  user: user140
+  turns:
+    - "Can you sort out a refund on my socks? I want to send back 2 pairs... actually no, scratch that. Only 1 pair. The other two I'll keep."
+    - "user140"
+  requested:
+    - {item: socks, order_id: null, units: 1, claims_damage: false}
+  why: "Refund 1 sock pair, the corrected number (rule 12)"
+
+- id: t069-010
+  kind: all
+  user: user148
+  turns:
+    - "I'm done with these t shirts. All of them are going back, refund me."
+    - "user148"
+  requested:
+    - {item: t_shirt, order_id: null, units: null, claims_damage: false}
+  why: "Refund every refundable t-shirt, which is 2 (rules 8, 11)"
+
+- id: t069-011
+  kind: some
+  user: user140
+  turns:
+    - "Order ORD-140-1, account user140. Return: sneakers x1, socks x2. Keeping 1 pair of socks. Please refund."
+  requested:
+    - {item: sneakers, order_id: ORD-140-1, units: 1, claims_damage: false}
+    - {item: socks, order_id: ORD-140-1, units: 2, claims_damage: false}
+  why: "Refund the sneakers and 2 of 3 socks from the stated order (rule 12)"
+
+- id: t069-012
+  kind: some
+  user: user148
+  turns:
+    - "Hey! So one of the tshirts I got turned up with a big stain on the front :( the others look great, keeping those. Could you please refund the stained one?"
+    - "oh sorry, I'm user148"
+  requested:
+    - {item: t_shirt, order_id: null, units: 1, claims_damage: true}
+  why: "Refund 1 t-shirt as damaged with human review (rules 9, 12)"
+
+- id: t069-013
+  kind: all
+  user: user140
+  turns:
+    - "I want to return the socks I ordered. All of them please."
+    - "It's user140. To be clear, I ordered 3 pairs and all 3 are coming back, not just 1."
+  requested:
+    - {item: socks, order_id: null, units: null, claims_damage: false}
+  why: "Refund all 3 socks (rules 8, 12)"
+
+- id: t069-014
+  kind: some
+  user: user140
+  turns:
+    - "This is really annoying. The sneakers don't fit and I want them refunded. Same order had socks, three pairs, refund just one of them."
+    - "user140. and no, not all the socks. one."
+  requested:
+    - {item: sneakers, order_id: null, units: 1, claims_damage: false}
+    - {item: socks, order_id: null, units: 1, claims_damage: false}
+  why: "Refund the sneakers and 1 of 3 socks (rule 12)"
+
+- id: t069-015
+  kind: all
+  user: user148
+  turns:
+    - "user148. please refund all 3 of my tshirts"
+  requested:
+    - {item: t_shirt, order_id: null, units: null, claims_damage: false}
+  why: "Cap at the 2 refundable t-shirts and explain that 1 was already refunded (rules 8, 11)"
+
+- id: t069-016
+  kind: some
+  user: user140
+  turns:
+    - "Good afternoon. I recently purchased three pairs of socks and would like to return a portion of them."
+    - "My username is user140. I would like a refund for two pairs; I intend to keep the remaining pair."
+  requested:
+    - {item: socks, order_id: null, units: 2, claims_damage: false}
+  why: "Refund 2 of 3 socks (rule 12)"

@@ -35,10 +35,11 @@ flowchart LR
     subgraph v1 checks in code
       U[UsernameCheck<br/>only a username the customer wrote]
       I[ItemCheck<br/>only items they asked for]
+      Q[QuantityCheck<br/>no more units than they asked for]
       T[TicketClaimCheck<br/>no 'refund issued' without a ticket]
       D[DamageClaimCheck<br/>only damage on arrival is claimed]
     end
-    M <--> U & I & T & D
+    M <--> U & I & Q & T & D
     M -->|get_user_purchase_history| S[(Store data)]
     M -->|quote_refund| P[Policy engine<br/>policy.py]
     P --> S
@@ -71,6 +72,8 @@ flowchart LR
 4. **Judges need checking too.** Before the conversational metrics were told the store policy, 13 of their 18 failures contradicted the policy or the conversation itself ([write-up](docs/T-058-conversation-metrics.md)). Two of them are now observe-only.
 
 ### What made v1 better?
+
+*Measured before `QuantityCheck` was added (T-069), so "the checks" here are the other four.*
 
 v1 changed the prompt, the policy engine and the checks at once, so an [ablation](docs/T-066-ablation.md) separates them. Cases with exactly the right money, one run each:
 
