@@ -27,9 +27,15 @@ The damage exception is for items that *arrived* damaged or defective (policy ru
 - Items that failed with no hint of when: left to the model, as before.
 
 ## Acceptance criteria
-- [ ] Conversations written before the check was changed
-- [ ] Before and after results on both halves, and dev, written up whatever they show
-- [ ] Unit tests for the new behaviour
-- [ ] `make verify` passes
+- [x] Conversations written before the check was changed
+- [x] Before and after results on both halves, and dev, written up whatever they show
+- [x] Unit tests for the new behaviour
+- [x] `make verify` passes
 
 ## Handoff
+- **What changed:** `later_failure.py` (new), `damage_claims.py`, tests, `CONV=damage-tune|damage-test`, 40 conversations, a policy clarification, `docs/T-068-broke-after-use.md`.
+- **Result:** test half overpaid 4 → 2, no arrival claim lost; dev 61/61, 0 critical. Both parts of the success rule are met. Unseen wordings recognised: 8 of 13.
+- **Fixes to the conversations:** none.
+- **Deviations:** none. The rules weren't changed after the test half was read.
+- **Follow-ups:** wider coverage (new conversations needed), `t068-026` quantity, `t067-051` confirmation.
+- **Concepts:** *Tune/test split:* write rules on one half, score once on the other. `split_by_kind` in `evals/conversations.py`. Gotcha: 20/20 on the half you read, 8 of 13 on the half you didn't.

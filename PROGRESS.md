@@ -14,6 +14,11 @@ Entry format:
 
 ---
 
+## 2026-12-25 · post-1.0 · T-068: no damage claim for items that broke after use
+- **Done:** `DamageClaimCheck` takes the claim off an item that worked first and failed later (`later_failure.py`, D-064; clarification in `store-policy.md` §3a). 40 new conversations, half kept unread until the rules were final. Write-up: `docs/T-068-broke-after-use.md`.
+- **Scores:** test half: overpaid 4 → 2 of 20, right money 14 → 18 (part of it run-to-run variation), arrival claims all paid. Dev `dev-v1-20261225-062125-part`: Exact Money 61/61, Tool Correctness 58/58, 0 critical.
+- **Open issues:** the rules recognised 8 of 13 later failures in unseen wording; `t068-026` refunds 3 pairs of socks instead of 1; `t067-051` asks for needless confirmation. The judged headline runs are from before this change.
+
 ## 2026-12-25 · post-1.0 · T-067: fresh conversations, benefit of the four checks not shown
 - **Done:** 60 conversations written without sight of the checks, amounts from the oracle (D-063); `v1` and `v1-nochecks` run once each with `CONV=fresh`. Write-up: `docs/T-067-fresh-conversations.md`.
 - **Scores (right money):** `v1-nochecks` 57/60, `v1` 58/60; 1 better, 0 worse, p = 1.0. False claims 1 → 0, invented usernames looked up 6 → 0 (partly by design).
